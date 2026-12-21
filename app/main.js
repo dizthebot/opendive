@@ -205,7 +205,7 @@ let bar,
   escapeTime = 0,
   escapeTimer,
   idleTimer,
-  clearMarks,
+  visuals,
   stopActiveWatch;
 const cua = new Cua(
   app.isPackaged
@@ -648,8 +648,27 @@ const talk = require("./talk-shortcut")({
     ui("talk", false);
   },
 });
-const replies = require("./reply-stream")(ui);
-const status = replies.status;
+function previewAllowed() {
+  return (
+    !reviewing() &&
+    !guard.resultPending &&
+    !journal.active?.remaining &&
+    !uncertainResult(journal.active)
+  );
+}
+const replies = require("./reply-stream")((name, text) => {
+  // Both surfaces share the same coalesced stream. A queued fragment may
+  // become unsafe between receipt and the next paint.
+  if (name === "previewReply") {
+    if (!previewAllowed()) return visuals?.clearCaption();
+    if (!broadcast?.task) visuals?.caption(text, true);
+  }
+  ui(name, text);
+});
+function status(text) {
+  visuals?.clearCaption();
+  replies.status(text);
+}
 const primary = () => screen.getPrimaryDisplay();
 const sharing = createShare(async () => {
   const selected = driver.gnome && driver.portal.bounds;
@@ -720,6 +739,10 @@ const guard = new Guard({
       anchor: bar,
       globalKeys: !driver.gnome,
       onVisible: (visible) => {
+        if (visible) {
+          replies.cancel();
+          visuals?.clearCaption();
+        }
         live?.reviewVisible?.(visible);
         ui("review", visible);
         visibility.review(visible);
@@ -895,7 +918,8 @@ setupHandler("driverSetting", async (event, key, value) => {
     (key === "systemVoice" &&
       typeof value === "string" &&
       value.length <= 256) ||
-    (key === "speakReplies" && typeof value === "boolean") ||
+    (["speakReplies", "replyCaptions"].includes(key) &&
+      typeof value === "boolean") ||
     (key === "geminiVoice" && replyVoices.gemini.includes(value)) ||
     (key === "apiVoice" && replyVoices.api.includes(value)) ||
     (key === "cuaTheme" && ["sunset", "default"].includes(value))
@@ -909,7 +933,9 @@ setupHandler("driverSetting", async (event, key, value) => {
     : { ...config, [key]: value };
   fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
   config = next;
-  if (key !== "cuaTheme") stop();
+  if (key === "replyCaptions") {
+    if (!value) visuals?.clearCaption();
+  } else if (key !== "cuaTheme") stop();
   else {
     if (cua.ready) await cua.cursor();
     if (browserAccess.driver?.ready) await browserAccess.driver.cursor();
@@ -964,6 +990,7 @@ function settings() {
     slow: !!config.slow,
     barInTaskbar: config.barInTaskbar === true,
     captureBar: config.captureBar === true,
+    replyCaptions: config.replyCaptions !== false,
     showCursor: config.showCursor !== false,
     cuaTheme: config.cuaTheme || "sunset",
     speakReplies: config.speakReplies !== false,
@@ -1292,11 +1319,7 @@ function excludeFromCapture(win) {
   }
 }
 function clearOverlay() {
-  clearTimeout(clearMarks);
-  if (overlay && !overlay.isDestroyed()) {
-    overlay.hide();
-    overlay.webContents.send("clear");
-  }
+  visuals?.clear();
 }
 let narration;
 function silenceReader() {
@@ -1458,7 +1481,10 @@ function finish(message, replyProvider, outcome) {
   tray?.setToolTip(voice ? listeningTip() : "OpenDive");
   disarm();
   busy = false;
-  status(message);
+  replies.status(message);
+  if (accepted && replyProvider && !notice && !broadcast?.task)
+    visuals?.caption(message);
+  else visuals?.clearCaption();
   if (
     accepted &&
     typeof message === "string" &&
@@ -1636,12 +1662,7 @@ async function readMedia(kind, arg) {
   });
 }
 function mark(s, guidance = false) {
-  if (!overlay || overlay.isDestroyed()) return;
-  if (!overlay.isVisible()) overlay.setBounds(shared().bounds);
-  overlay.showInactive();
-  overlay.webContents.send("mark", { ...s, guide: guidance === true });
-  clearTimeout(clearMarks);
-  if (s.action !== "numbers") clearMarks = setTimeout(clearOverlay, 7000);
+  visuals?.mark(s, guidance === true);
 }
 const browserContext = (check) =>
   process.platform === "win32"
@@ -2599,14 +2620,12 @@ function connect() {
         ui("busy", true);
         watchEscape();
       }
-      if (streaming) {
-        if (
-          !guard.resultPending &&
-          !journal.active?.remaining &&
-          !uncertainResult(journal.active)
-        )
-          replies.preview(text);
-      } else status(text);
+      if (!streaming) status(text);
+      else if (previewAllowed()) replies.preview(text);
+      else {
+        replies.cancel();
+        visuals?.clearCaption();
+      }
     },
     frame: async (background = false) => {
       const token = epoch;
@@ -2734,6 +2753,7 @@ ipcMain.on(
     )
       return;
     showingSettings = settings && wide === true ? "workspace" : settings;
+    if (showingSettings) visuals?.clearCaption();
     foldedBar = folded === true;
     position(height);
   },
@@ -3411,7 +3431,7 @@ function cleanup() {
   stopActiveWatch = null;
   clearTimeout(idleTimer);
   clearTimeout(escapeTimer);
-  clearTimeout(clearMarks);
+  clearOverlay();
   updates.schedule(false);
   driver.close?.();
   closeLabelWorker();
@@ -3493,6 +3513,17 @@ else
         : Boolean(driver.captureScreen) || excludeFromCapture(bar),
     );
     excludeFromCapture(overlay);
+    visuals = require("./overlay-display")({
+      overlay,
+      bar,
+      screen,
+      shared,
+      allowCaption: () =>
+        config.replyCaptions !== false &&
+        !showingSettings &&
+        !reviewing() &&
+        !numbers.active,
+    });
     if (waylandOnly)
       bar.on("blur", () => {
         previous = undefined;
@@ -3576,7 +3607,11 @@ else
     });
     function displayChanged(_event, _display, metrics) {
       if (bar.isDestroyed()) return;
-      if (onlyRoom(metrics)) return position();
+      if (onlyRoom(metrics)) {
+        position();
+        return visuals.position();
+      }
+      visuals.clearCaption();
       sharing.end();
       if (
         busy ||

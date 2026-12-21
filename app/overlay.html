@@ -9,6 +9,12 @@
     />
     <link rel="stylesheet" href="label.css" />
     <style>
+      @font-face {
+        font-family: "DM Sans";
+        src: url("../assets/dm-sans.woff2") format("woff2");
+        font-weight: 100 1000;
+        font-display: optional;
+      }
       body {
         margin: 0;
         overflow: hidden;
@@ -115,15 +121,70 @@
       .guide.line span {
         transform: translateY(-110%);
       }
+      .caption {
+        position: fixed;
+        width: max-content;
+        transform: translateX(-50%);
+        padding: 10px 18px;
+        border-radius: 14px;
+        background: rgba(20, 16, 24, 0.8);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+        color: #fff8f1;
+        font:
+          500 16px/23px "DM Sans",
+          "Segoe UI",
+          system-ui,
+          sans-serif;
+        text-align: center;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+        pointer-events: none;
+        overflow-wrap: anywhere;
+        text-wrap: pretty;
+        z-index: 10;
+      }
+      /* Clamp the text inside the padding so the next line stays hidden. */
+      .caption span {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .caption.streaming::after {
+        content: "";
+        position: absolute;
+        inset-inline-end: 7px;
+        bottom: 18px;
+        width: 5px;
+        height: 5px;
+        border-radius: 50%;
+        background: #ff9e73;
+      }
       @media (prefers-reduced-motion: no-preference) {
         .guide.label:not(.arrow, .card, .pen, .marker, [data-step])::after {
           animation: focus-ring 850ms ease-out 2;
+        }
+        .caption {
+          animation: caption-in 140ms ease-out;
+        }
+        .caption.streaming::after {
+          animation: caption-blink 900ms ease-in-out infinite alternate;
         }
       }
       @keyframes focus-ring {
         to {
           transform: scale(2.2);
           opacity: 0;
+        }
+      }
+      @keyframes caption-in {
+        from {
+          opacity: 0;
+        }
+      }
+      @keyframes caption-blink {
+        to {
+          opacity: 0.35;
         }
       }
     </style>

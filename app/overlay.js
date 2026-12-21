@@ -1,4 +1,8 @@
-dive.on("clear", () => document.body.replaceChildren());
+dive.on("clear", (layer) => {
+  const caption = layer === "marks" && document.querySelector(".caption");
+  if (caption) document.body.replaceChildren(caption);
+  else document.body.replaceChildren();
+});
 const svgElement = (name) =>
   document.createElementNS("http://www.w3.org/2000/svg", name);
 function stroke(el, s) {
@@ -15,6 +19,35 @@ function stroke(el, s) {
   el.append(svg);
 }
 dive.on("mark", (s) => {
+  if (s.action === "caption") {
+    let el = document.querySelector(".caption");
+    if (!s.text) {
+      el?.remove();
+      return;
+    }
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "caption";
+      el.append(document.createElement("span"));
+      document.body.append(el);
+    }
+    el.dir = "auto";
+    const content = el.firstElementChild;
+    content.textContent = s.text;
+    el.classList.toggle("streaming", Boolean(s.streaming));
+    // Measure the wrapped reply instead of guessing its height. Keep the
+    // bar controls reachable and leave the full answer in the scrollable bar.
+    const room = Math.max(s.above - s.top, s.bottom - s.below);
+    el.style.maxWidth = Math.min(560, s.right - s.left) + "px";
+    // 10px vertical padding plus a 1px border on each side, 23px per line.
+    content.style.webkitLineClamp = Math.min(4, Math.floor((room - 22) / 23));
+    const { width, height } = el.getBoundingClientRect();
+    const x = Math.max(s.left + width / 2, Math.min(s.right - width / 2, s.x));
+    el.style.left = x + "px";
+    el.style.top =
+      (s.below + height <= s.bottom ? s.below : s.above - height) + "px";
+    return;
+  }
   if (s.action === "numbers") {
     document.body.replaceChildren(
       ...s.points.map(({ x, y }, i) => {

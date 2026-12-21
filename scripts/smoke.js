@@ -407,6 +407,15 @@ app
       await run('$("windowsBar").hidden'),
       process.platform !== "win32",
     );
+    assert(await run('$("replyCaptions").checked'));
+    for (const enabled of [false, true]) {
+      await run('$("replyCaptions").click()');
+      await check('!$("replyCaptions").disabled');
+      assert.equal(
+        await run('dive.invoke("settings").then(p=>p.replyCaptions)'),
+        enabled,
+      );
+    }
     if (process.platform === "win32") {
       const affinity = require("koffi")
         .load("user32.dll")
@@ -875,6 +884,39 @@ app
         check()
       })`);
     await waitForLabel("Hello");
+    const caption = {
+      action: "caption",
+      streaming: true,
+      x: 606,
+      above: 342,
+      below: 454,
+      left: 12,
+      right: 628,
+      top: 12,
+      bottom: 468,
+      text: "A long reply that changes while the bar is in the corner. ".repeat(
+        5,
+      ),
+    };
+    overlay.webContents.send("mark", caption);
+    assert(
+      await overlay.webContents.executeJavaScript(`new Promise((resolve) => {
+      const deadline = performance.now() + 4000;
+      function check() {
+        const el = document.querySelector(".caption");
+        if (!el && performance.now() < deadline) return setTimeout(check, 25);
+        if (!el) return resolve(false);
+        const b = el.getBoundingClientRect();
+        resolve(b.left >= 12 && b.right <= 628 && b.bottom === 342 &&
+          b.height <= 114 && getComputedStyle(el).pointerEvents === "none" &&
+          document.querySelector(".label")?.textContent === "Hello");
+      }
+      check();
+    })`),
+    );
+    overlay.webContents.send("mark", { action: "caption", text: "" });
+    await waitForLabel("Hello");
+    console.log("Reply caption placement and independent dismissal passed");
     // Two identically named controls, without reading the user's windows.
     const { Guard } = require("../app/controls/guard");
     const { controlMap } = require("../app/controls/map");

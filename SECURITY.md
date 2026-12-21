@@ -69,6 +69,8 @@ Window and tab titles, URLs, page text and field values may reach the chosen mod
 
 On Windows, the command bar is excluded from supported screen captures by default. In **Settings → General**, you can show it in the taskbar and Alt + Tab independently. Enabling **Allow screenshots of the bar** can expose prompts, replies and settings in recordings, remote support and screen sharing. Turn it off again before working with private content. Approval panels keep their own capture protection.
 
+Assistant replies can also appear in a temporary caption next to the command bar. The caption uses the overlay's separate capture protection on supported Windows systems. Screen sharing and recording tools can still capture visible text depending on the platform and capture method. To keep captions off your desktop, disable **Settings → General → Show reply captions**. The full answer remains in the bar.
+
 The optional [MCP launcher](docs/mcp.md) starts a separate stdio session. Only use it with a trusted client. Each approved observation sends a full primary screen image and, when available, the current app name to that client. It may send them to a remote model. Each click, scroll, text entry or launch requires approval, even under **Never ask**. Review the intended destination before accepting. A Stop cannot undo a dispatched action.
 
 For an unfinished model request, **Continue** can retain the original instruction, a short action summary and duplicate protection data in memory for up to two minutes. Choosing it sends the instruction and summary with the current view to the same provider. It does not reuse an approval. Stop or clear activity to discard the option.
