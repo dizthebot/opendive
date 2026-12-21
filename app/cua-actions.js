@@ -2,12 +2,16 @@ const { normalize, resolveApp, suggestApp } = require("./cua");
 const { beforeInput, observationTool } = require("./tasks");
 const { tokenTools, tokenFields, editGuidance } = require("./driver-tools");
 const web = require("./browser");
+// Refuse retired commands in stale plans before suggesting the tool console.
+const retired = new Set([
+  "get_accessibility_tree",
+  "install_ffmpeg",
+  "replay_trajectory",
+]);
 const studioOnly = new Set([
   "run_script",
   "install_extension",
-  "install_ffmpeg",
   "set_config",
-  "replay_trajectory",
   "launch_app",
   "kill_app",
   "browser_set_input_files",
@@ -189,7 +193,7 @@ function makeInput(step, position, size, platform = process.platform) {
 }
 // An OpenDive accessibility ID is not a Cua element_token. Bind the
 // approved Windows button to a fresh, local Cua snapshot. UIA frames in
-// Windows 0.76.8 are physical screen pixels, not window screenshot pixels.
+// Windows are physical screen pixels, not window screenshot pixels.
 async function buttonInput(cua, step, item, signal) {
   if (
     step.action !== "click" ||
@@ -294,7 +298,7 @@ async function nativeStep(
     const schema = tools.get(name)?.inputSchema?.properties;
     if (!schema?.target || !schema.delivery_mode?.enum?.includes("foreground"))
       throw beforeInput("Exact keyboard delivery unavailable.", "delivery");
-    // Driver 0.77: target replaces scope/pid/window_id. Never downgrade a
+    // An exact target replaces scope/pid/window_id. Never downgrade a
     // failed exact-window call to a second, global keystroke.
     delete args.scope;
     args.target = {
@@ -723,13 +727,28 @@ async function modelTool(
   const q = parseTool(step.text);
   const tools = await cua.connect();
   const available = (n) =>
-    tools.has(n) && (!studioOnly.has(n) || (browser?.choose && web.files(n)));
+    tools.has(n) &&
+    !retired.has(n) &&
+    (!studioOnly.has(n) || (browser?.choose && web.files(n)));
   if (q.tool === "tools")
     return JSON.stringify([...tools.keys()].filter(available));
   if (q.tool === "describe" && available(q.name))
     return JSON.stringify(tools.get(q.name)).slice(0, 12000);
+  if (retired.has(q.tool))
+    throw Error(
+      q.tool === "get_accessibility_tree"
+        ? "Use get_window_state with include_accessibility_tree and an exact window."
+        : "This Cua tool has been retired.",
+    );
   if (!available(q.tool)) throw Error("Use Apps & tools for this tool.");
   const args = q.arguments || {};
+  if (
+    q.tool === "get_window_state" &&
+    ("capture_mode" in args || "max_dimension" in args)
+  )
+    throw Error(
+      "Use include_accessibility_tree and max_image_dimension for get_window_state. Screenshots are disabled for this read.",
+    );
   if (localOnly(args))
     throw Error("Use Apps & tools for files or other sessions.");
   if (
@@ -845,25 +864,35 @@ async function modelTool(
       report.failed_step == null &&
       report.executed === args.steps.length &&
       report.ok !== false;
-    const sent =
+    // Cua counts step reports in "executed", including a step stopped by
+    // its focus guard. Keep that step protected against replay, but never
+    // count a failed dispatch as a confirmed input in History.
+    const executed =
       Number.isSafeInteger(report.executed) &&
       report.executed >= 0 &&
       report.executed <= args.steps.length
         ? report.executed
         : null;
-    // A failed postcondition counts its input in "executed". A failed
-    // dispatch may not. Use the zero-based stop index only if consistent
-    // with the number executed; otherwise keep the conservative bound.
     const failed = report.failed_step;
     const attempted =
       !complete &&
-      sent != null &&
+      executed != null &&
       Number.isSafeInteger(failed) &&
       failed >= 0 &&
       failed < args.steps.length &&
-      (failed === sent || failed + 1 === sent)
+      (failed === executed || failed + 1 === executed)
         ? failed + 1
         : undefined;
+    const failure =
+      attempted != null && Array.isArray(report.steps)
+        ? report.steps.find((s) => s?.index === failed && s.ok === false)
+        : undefined;
+    const sent =
+      failure?.phase === "action"
+        ? null
+        : ["wait_for", "find", "time_budget"].includes(failure?.phase)
+          ? failed
+          : executed;
     const details = toolJson(report);
     const state = observation && toolJson(observation);
     const feedback =
@@ -873,16 +902,7 @@ async function modelTool(
     onBatch?.(complete, {
       sent,
       ...(attempted != null && { attempted }),
-      ...(!complete &&
-      sent > 0 &&
-      attempted === sent &&
-      Array.isArray(report.steps) &&
-      report.steps.some(
-        (item) =>
-          item?.index === failed &&
-          item.phase === "expect" &&
-          item.ok === false,
-      )
+      ...(failure?.phase === "expect" && attempted === sent
         ? { failedExpectation: true }
         : {}),
       total: args.steps.length,
@@ -900,20 +920,18 @@ async function modelTool(
     // the selected scope. Keep the driver's evidence and never retry here.
     const unavailable =
       !foreground &&
-      !complete &&
-      Array.isArray(report.steps) &&
-      report.steps.some(
-        (item) =>
-          item?.index === failed &&
-          item.phase === "action" &&
-          item.ok === false &&
-          item.code === "background_unavailable",
-      );
-    const guidance = unavailable
-      ? "Background delivery failed for that operation. Stay in the selected window. Inspect the current state before choosing another supported element action." +
-        (args.steps[failed]?.tool === "type_text" ? editGuidance(tools) : "") +
-        " "
-      : "";
+      failure?.phase === "action" &&
+      failure.code === "background_unavailable";
+    const guidance =
+      failure?.code === "input_interrupted"
+        ? "Input interrupted. The step count includes the interrupted action. Its delivery is unknown. Recheck the intended window without changing focus or repeating the action. "
+        : unavailable
+          ? "Background delivery failed for that operation. Stay in the selected window. Inspect the current state before choosing another supported element action." +
+            (args.steps[failed]?.tool === "type_text"
+              ? editGuidance(tools)
+              : "") +
+            " "
+          : "";
     return (
       (complete
         ? "Only these actions were sent in this batch: " +

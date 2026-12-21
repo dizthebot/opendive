@@ -4,23 +4,26 @@ const { execFileSync } = require("node:child_process");
 const { setTimeout: wait } = require("node:timers/promises");
 // Launch with the packaged Electron executable in Node mode. The production
 // module must run from app.asar so its SDK resolution matches the installed app.
-const packaged = process.argv[2] === "--packaged-mac";
+const packagedMac = process.argv[2] === "--packaged-mac";
+const packaged = process.argv[2] === "--packaged";
 const resources = path.resolve(path.dirname(process.execPath), "../Resources");
-if (packaged) {
+if (packagedMac) {
   assert.equal(process.platform, "darwin");
   assert.equal(process.arch, process.argv[3]);
   assert.ok(process.versions.electron);
 }
 const { Cua } = require(
-  packaged ? path.join(resources, "app.asar/app/cua.js") : "../app/cua",
+  packagedMac ? path.join(resources, "app.asar/app/cua.js") : "../app/cua",
 );
-const root = packaged
+const root = packagedMac
   ? path.join(resources, "cua")
-  : process.argv[2] ||
-    path.join(__dirname, "../vendor", process.platform + "-" + process.arch);
+  : packaged
+    ? path.resolve(process.argv[3])
+    : process.argv[2] ||
+      path.join(__dirname, "../vendor", process.platform + "-" + process.arch);
 const client = new Cua(
   root,
-  packaged
+  packagedMac || packaged
     ? path.join(root, "notices/sunset.cua-theme")
     : path.join(__dirname, "../packaging/cua/sunset.cua-theme"),
 );
@@ -63,13 +66,52 @@ async function test() {
     "set_agent_cursor_theme",
     "get_agent_cursor_state",
     "check_permissions",
+    "start_session",
+    "end_session",
+    "get_browser_state",
+    "browser_prepare",
   ])
     assert(tools.has(name), "Missing " + name);
-  for (const key of ["scope", "from_x", "from_y", "to_x", "to_y"])
-    assert(
-      tools.get("drag").inputSchema.properties[key],
-      "Missing drag parameter " + key,
-    );
+  // OpenDive uses MCP's individual tool schemas, not the SDK's typed input.
+  // Check the fields that preserve the selected target and capture limits.
+  const parameters = {
+    drag: ["scope", "from_x", "from_y", "to_x", "to_y"],
+    get_window_state: [
+      "pid",
+      "window_id",
+      "include_screenshot",
+      "include_accessibility_tree",
+    ],
+    run_steps: ["steps", "pid", "window_id"],
+    start_session: ["session"],
+    browser_prepare: [
+      "pid",
+      "window_id",
+      "strategy",
+      "profile",
+      "allow_launch",
+    ],
+    get_browser_state: ["pid", "window_id"],
+    set_agent_cursor_motion: ["style", "timing", "effects"],
+  };
+  if (process.platform === "win32") {
+    parameters.launch_app = ["urls"];
+    for (const name of ["type_text", "hotkey", "press_key"]) {
+      parameters[name] = ["target", "delivery_mode"];
+      assert(
+        tools
+          .get(name)
+          ?.inputSchema.properties.delivery_mode?.enum?.includes("foreground"),
+        "Missing exact foreground delivery for " + name,
+      );
+    }
+  }
+  for (const [name, keys] of Object.entries(parameters))
+    for (const key of keys)
+      assert(
+        tools.get(name)?.inputSchema.properties[key],
+        "Missing " + name + " parameter " + key,
+      );
   console.log("Checking permissions");
   await client.call("check_permissions");
   console.log("Checking cursor");

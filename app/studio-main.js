@@ -4,7 +4,7 @@ const links = {
   reference: "https://cua.ai/docs/cua-driver/reference",
   platforms: "https://cua.ai/docs/cua-driver/concepts/platform-support",
   themes:
-    "https://github.com/trycua/cua/blob/cua-driver-rs-v0.77.1/libs/cua-driver/docs/cursor-themes.md",
+    "https://github.com/trycua/cua/blob/cua-driver-rs-v0.82.1/libs/cua-driver/docs/cursor-themes.md",
 };
 function studio(cua, active) {
   let win,

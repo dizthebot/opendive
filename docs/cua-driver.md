@@ -1,6 +1,6 @@
 # Control your desktop with Cua Driver
 
-OpenDive includes [Cua Driver 0.77.1](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.77.1). The desktop packages include the driver, its notices and the OpenDive Sunset halo. You can use the command bar without opening any advanced tools.
+OpenDive includes [Cua Driver 0.82.1](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.82.1). The desktop packages include the driver, its notices and the OpenDive Sunset halo. You can use the command bar without opening any advanced tools.
 
 ## Try it locally
 
@@ -11,7 +11,7 @@ OpenDive includes [Cua Driver 0.77.1](https://github.com/trycua/cua/releases/tag
 
 ## Websites and installed apps
 
-A connected model decides whether a name refers to a website or an installed app. When no exact installed application is found and no input was sent, OpenDive can return that observation to the model so it can reconsider. On Windows, Cua Driver 0.77.1 accepts a URL-only `launch_app` call through its `urls` field. On macOS and Linux the system HTTPS handler opens web links. Native launches and input stay with Cua Driver.
+A connected model decides whether a name refers to a website or an installed app. When no exact installed application is found and no input was sent, OpenDive can return that observation to the model so it can reconsider. On Windows, Cua Driver 0.82.1 accepts a URL-only `launch_app` call through its `urls` field. On macOS and Linux the system HTTPS handler opens web links. Native launches and input stay with Cua Driver.
 
 A browser may reuse its current window. OpenDive treats a website request as a screen change even if the window ID stays the same. Remaining actions based on the previous tab are skipped. The model receives a fresh image and should wait if loading is incomplete. An accepted launch alone does not establish that a website loaded.
 
@@ -62,7 +62,7 @@ The app discards queued steps and keeps its duplicate checks. The model may stil
 
 ## How does a desktop plan stay attached to the screen?
 
-For regular Windows model input, OpenDive takes the foreground window handle and process ID alongside the frame. It rechecks both and the primary monitor before typing or pressing a shortcut. [Cua's exact window target](https://github.com/trycua/cua/blob/cua-driver-rs-v0.77.1/libs/cua-driver/rust/Skills/cua-driver/WORKFLOW.md) receives foreground delivery. A refusal never falls back to global typing. If the intended window is on another display, bring it to the primary display or select it in window mode. A window that spans monitors is associated with its largest visible portion. This check alone does not establish which field inside the window is focused.
+For regular Windows model input, OpenDive takes the foreground window handle and process ID alongside the frame. It rechecks both and the primary monitor before typing or pressing a shortcut. [Cua's exact window target](https://github.com/trycua/cua/blob/cua-driver-rs-v0.82.1/libs/cua-driver/rust/Skills/cua-driver/WORKFLOW.md) receives foreground delivery. A refusal never falls back to global typing. If the intended window is on another display, bring it to the primary display or select it in window mode. A window that spans monitors is associated with its largest visible portion. This check alone does not establish which field inside the window is focused.
 
 The model can make many calls for one request. Each `desktop` call takes one step and returns a fresh view for the next decision. If a provider proposes multiple desktop inputs together, the model gets a correction before any of those inputs run. The new observation covers redundant trailing waits. For predictable sequences in one window, Cua's `run_steps` can still execute up to 64 steps and return its final observation. Local commands and saved workflows keep their separate behavior.
 
@@ -72,7 +72,7 @@ If input is withheld, the bar shows the action name separately from the assistan
 
 On Windows, OpenDive can use a [Cua element token](https://cua.ai/docs/cua-driver/reference/mcp-tools/click-and-type) for a single click at the center of an identified button. A local Cua window snapshot must match the reviewed process, window, role, name and physical bounds. The element must support invocation. The driver receives its token and tree revision with foreground delivery for standard model actions. OpenDive rechecks the approved target before dispatch.
 
-Other standard clicks, including right-clicks and double-clicks, use desktop coordinates. The [Windows driver checks foreground before and after sending input](https://github.com/trycua/cua/blob/cua-driver-rs-v0.77.1/libs/cua-driver/rust/crates/platform-windows/src/input/mouse.rs). A refusal before input means no click was sent. A warning after dispatch means the click may already have taken effect. Check the destination window before trying again, especially for payments and messages.
+Other standard clicks, including right-clicks and double-clicks, use desktop coordinates. The [Windows driver checks foreground before and after sending input](https://github.com/trycua/cua/blob/cua-driver-rs-v0.82.1/libs/cua-driver/rust/crates/platform-windows/src/input/mouse.rs). A refusal before input means no click was sent. A warning after dispatch means the click may already have taken effect. Check the destination window before trying again, especially for payments and messages.
 
 When a standard model click changes the foreground window, OpenDive drops queued actions and the previous screenshot. The model must inspect a new screen before acting again. A local command reports the transition. A saved workflow stops at the transition. OpenDive never retries a failed background click as a desktop click.
 
@@ -144,7 +144,7 @@ See [Cua's batch reference](https://cua.ai/docs/cua-driver/reference/mcp-tools/b
 - **macOS** uses Cua's embedded host. Allow Accessibility and Screen Recording for OpenDive under Privacy & Security, and Microphone for voice. Use the Permissions screen to check each access or repair a stale registration. Restart after changing permissions when macOS asks. The overlay needs a graphical session.
 - **Linux** uses the direct driver on X11. Wayland behavior depends on the compositor and available helpers. Check the [Linux setup guide](linux.md) before relying on screen capture or input.
 
-See the [Cua reference](https://cua.ai/docs/cua-driver/reference), [platform matrix](https://cua.ai/docs/cua-driver/concepts/platform-support), [embedding guide](https://github.com/trycua/cua/blob/cua-driver-rs-v0.77.1/libs/cua-driver/rust/Skills/cua-driver/EMBEDDING.md) and [cursor theme format](https://github.com/trycua/cua/blob/cua-driver-rs-v0.77.1/libs/cua-driver/docs/cursor-themes.md).
+See the [Cua reference](https://cua.ai/docs/cua-driver/reference), [platform matrix](https://cua.ai/docs/cua-driver/concepts/platform-support), [embedding guide](https://github.com/trycua/cua/blob/cua-driver-rs-v0.82.1/libs/cua-driver/rust/Skills/cua-driver/EMBEDDING.md) and [cursor theme format](https://github.com/trycua/cua/blob/cua-driver-rs-v0.82.1/libs/cua-driver/docs/cursor-themes.md).
 
 ## Run from source
 
@@ -155,9 +155,9 @@ npm run test:driver
 npm start
 ```
 
-Windows and Linux request the full MCP catalog with `--legacy-mcp`. The packed default in 0.77 does not advertise individual actions or session controls. The embedded macOS host already provides the full catalog.
+Windows and Linux request the full MCP catalog with `--legacy-mcp`. The default packed catalog groups actions and omits the individual session controls that OpenDive uses. The embedded macOS host already provides the full catalog.
 
-The staging script downloads the official archive for the target platform and verifies its pinned SHA-256 digest. The driver check starts a local session, inspects the catalog and permissions, and checks theme selection. It can install the bundled theme in Cua’s user theme store. No model key is required.
+The staging script verifies the SHA-256 digest of the official archive for each CPU. Windows and Linux use the smaller CLI distributions. macOS uses the standalone executables for the selected architecture and loads the matching SDK from the unpacked npm package. The driver check starts a local session, inspects the catalog and permissions, and checks theme selection. It can install the bundled theme in Cua’s user theme store. No model key is required.
 
 On macOS, the staging script also compiles the ScreenCaptureKit bridge using the Xcode command line tools and a macOS 14 or newer SDK. The bridge is included in the packaged application and uses OpenDive's existing screen capture permission.
 
@@ -185,8 +185,16 @@ The [native browser tools](https://cua.ai/docs/cua-driver/guides/browsers) use s
 
 Review the [debugging risks](../SECURITY.md#browser-access) before connecting. To stop automatic connections, disable the setting and save. To turn off remote debugging, open the browser's Inspect page and uncheck Remote debugging.
 
+## Using existing tool requests with Cua 0.82
+
+Cua can stop a sequence when focus changes. Its `executed` count includes the interrupted step. When delivery is uncertain, OpenDive shows an unknown dispatch count in History, protects the attempted step against replay and asks for a fresh observation. Check which actions reached the app before continuing.
+
+Use `get_window_state` with `include_accessibility_tree` for control details. For direct calls, use `include_screenshot` and `max_image_dimension` for images. OpenDive disables screenshots on model-requested window reads. The previous `get_accessibility_tree`, `install_ffmpeg` and `replay_trajectory` tools are gone. Cua's removal of Computer History does not affect the local OpenDive History list.
+
+OpenDive still uses the individual MCP tools and keeps the existing browser allowlist. Upgrading does not grant access to new browsers or profiles.
+
 ## Updating the bundled driver
 
-A daily GitHub check compares npm latest with the pinned SDK and checks the five native archives. It opens one review issue per new version. GitHub may mark a driver tag as a prerelease even when npm distributes it as latest. Review the release notes before adopting it.
+A daily GitHub check compares npm latest with the pinned SDK and checks the six native archives. It opens one review issue per new version. GitHub may mark a driver tag as a prerelease even when npm distributes it as latest. Review the release notes before adopting it.
 
-Run `npm install --save-exact @trycua/cua-driver@VERSION --ignore-scripts`, then `node scripts/cua-updates.js --sync`. Review the SHA-256 changes against the upstream release and update versioned links. Run `npm run check`, `npm run driver` and `npm run test:driver`. Submit both pins in one PR and wait for Windows, Linux and macOS CI. Ordinary builds only use the committed hashes.
+Run `npm install --save-exact @trycua/cua-driver@VERSION --ignore-scripts`, then `node scripts/cua-updates.js --sync`. Check both architectures for each platform in the lockfile. Compare the six SHA-256 values with the upstream release and update versioned links. Run `npm run check`, `npm run driver` and `npm run test:driver`. Submit both pins in one PR and wait for Windows, Linux and macOS CI. Ordinary builds only use the committed hashes.

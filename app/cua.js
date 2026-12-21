@@ -164,7 +164,7 @@ function unpack(result, name) {
       });
     }
     if (/^foreground_unavailable:/.test(text)) {
-      // 0.76.8 Windows SendInput checks foreground both BEFORE and AFTER
+      // Windows SendInput checks foreground both BEFORE and AFTER
       // injection. Only the exact postcondition proves dispatch, not effect.
       if (
         ["click", "right_click", "double_click"].includes(name) &&
@@ -270,7 +270,7 @@ class Cua {
       name: "OpenDive",
       version: require("../package.json").version,
     }));
-    // 0.77 defaults to packed tools. Discovery and per-tool permissions
+    // The default tools are packed. Discovery and per-tool permissions
     // require the full catalog, as provided by the embedded macOS host.
     let config = {
       command: this.exe,
