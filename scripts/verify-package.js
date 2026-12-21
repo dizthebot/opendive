@@ -18,16 +18,23 @@ module.exports = async ({
           "Resources",
         )
       : join(appOutDir, "resources");
-  if (
-    !existsSync(
-      join(
-        root,
-        "cua",
-        electronPlatformName === "win32" ? "cua-driver.exe" : "cua-driver",
-      ),
-    )
-  )
-    throw Error("Missing Cua Driver");
+  const required =
+    electronPlatformName === "win32"
+      ? ["cua-driver.exe", "cua-cursor-theme.exe", "cua-driver-uia.exe"]
+      : ["cua-driver", "cua-cursor-theme"];
+  if (electronPlatformName === "linux")
+    required.push("wayland-helper/winrects@cua/extension.js");
+  required.push(
+    "notices/sunset.cua-theme",
+    "notices/LICENSE.md",
+    "notices/THIRD_PARTY_NOTICES.md",
+  );
+  for (const name of required)
+    if (!existsSync(join(root, "cua", name)))
+      throw Error("Missing Cua resource: " + name);
+  // Only macOS loads the SDK, from the architecture-specific npm package.
+  if (existsSync(join(root, "cua", "cua_driver_node_runtime.node")))
+    throw Error("Redundant Cua SDK in the driver directory");
   const entries = verifySources(
     join(root, "app.asar"),
     packager.projectDir,

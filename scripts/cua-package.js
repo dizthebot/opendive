@@ -2,24 +2,16 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { execFileSync } = require("node:child_process");
+const { archiveName } = require("./cua-updates");
 const { version, hashes } = require("./cua-runtime.json");
 if (version !== require("../package.json").dependencies["@trycua/cua-driver"])
   throw Error("Cua SDK and runtime versions must match");
 function stage(os, arch) {
   const platform = os === "win32" ? "windows" : os;
-  const target =
-    platform +
-    "-" +
-    (os === "darwin" ? "universal" : arch === "x64" ? "x86_64" : arch);
+  const target = platform + "-" + (arch === "x64" ? "x86_64" : arch);
+  const file = archiveName(version, target);
   const hash = hashes[target];
-  if (!hash) throw Error("Unsupported Cua architecture");
-  const file =
-    "cua-driver-rs-" +
-    version +
-    "-" +
-    target +
-    "-binary." +
-    (os === "win32" ? "zip" : "tar.gz");
+  if (!hash) throw Error("Missing Cua archive digest");
   const root = path.join(__dirname, "../vendor");
   fs.mkdirSync(root, { recursive: true });
   const archive = path.join(root, file);
@@ -57,6 +49,17 @@ function stage(os, arch) {
   const exe = entries.find((n) => /(^|\/)cua-driver(\.exe)?$/.test(n));
   if (!exe) throw Error("Missing driver executable");
   const depth = exe.split("/").length - 1;
+  // A previous full SDK archive may still be cached in vendor. Check the
+  // new archive itself for all helpers before using the staged directory.
+  const prefix = exe.slice(0, exe.lastIndexOf("/") + 1);
+  const required =
+    os === "win32"
+      ? ["cua-cursor-theme.exe", "cua-driver-uia.exe"]
+      : ["cua-cursor-theme"];
+  if (os === "linux") required.push("wayland-helper/winrects@cua/extension.js");
+  for (const helper of required)
+    if (!entries.includes(prefix + helper))
+      throw Error("Missing Cua helper: " + helper);
   execFileSync(
     "tar",
     [

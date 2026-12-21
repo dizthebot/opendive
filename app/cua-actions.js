@@ -2,12 +2,16 @@ const { normalize, resolveApp, suggestApp } = require("./cua");
 const { beforeInput, observationTool } = require("./tasks");
 const { tokenTools, tokenFields, editGuidance } = require("./driver-tools");
 const web = require("./browser");
+// Refuse retired commands in stale plans before suggesting the tool console.
+const retired = new Set([
+  "get_accessibility_tree",
+  "install_ffmpeg",
+  "replay_trajectory",
+]);
 const studioOnly = new Set([
   "run_script",
   "install_extension",
-  "install_ffmpeg",
   "set_config",
-  "replay_trajectory",
   "launch_app",
   "kill_app",
   "browser_set_input_files",
@@ -189,7 +193,7 @@ function makeInput(step, position, size, platform = process.platform) {
 }
 // An OpenDive accessibility ID is not a Cua element_token. Bind the
 // approved Windows button to a fresh, local Cua snapshot. UIA frames in
-// Windows 0.76.8 are physical screen pixels, not window screenshot pixels.
+// Windows are physical screen pixels, not window screenshot pixels.
 async function buttonInput(cua, step, item, signal) {
   if (
     step.action !== "click" ||
@@ -294,7 +298,7 @@ async function nativeStep(
     const schema = tools.get(name)?.inputSchema?.properties;
     if (!schema?.target || !schema.delivery_mode?.enum?.includes("foreground"))
       throw beforeInput("Exact keyboard delivery unavailable.", "delivery");
-    // Driver 0.77: target replaces scope/pid/window_id. Never downgrade a
+    // An exact target replaces scope/pid/window_id. Never downgrade a
     // failed exact-window call to a second, global keystroke.
     delete args.scope;
     args.target = {
@@ -723,13 +727,28 @@ async function modelTool(
   const q = parseTool(step.text);
   const tools = await cua.connect();
   const available = (n) =>
-    tools.has(n) && (!studioOnly.has(n) || (browser?.choose && web.files(n)));
+    tools.has(n) &&
+    !retired.has(n) &&
+    (!studioOnly.has(n) || (browser?.choose && web.files(n)));
   if (q.tool === "tools")
     return JSON.stringify([...tools.keys()].filter(available));
   if (q.tool === "describe" && available(q.name))
     return JSON.stringify(tools.get(q.name)).slice(0, 12000);
+  if (retired.has(q.tool))
+    throw Error(
+      q.tool === "get_accessibility_tree"
+        ? "Use get_window_state with include_accessibility_tree and an exact window."
+        : "This Cua tool has been retired.",
+    );
   if (!available(q.tool)) throw Error("Use Apps & tools for this tool.");
   const args = q.arguments || {};
+  if (
+    q.tool === "get_window_state" &&
+    ("capture_mode" in args || "max_dimension" in args)
+  )
+    throw Error(
+      "Use include_accessibility_tree and max_image_dimension for get_window_state. Screenshots are disabled for this read.",
+    );
   if (localOnly(args))
     throw Error("Use Apps & tools for files or other sessions.");
   if (

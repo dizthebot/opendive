@@ -11,25 +11,31 @@ function newer(version, current) {
     b = parts(current);
   return (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]) > 0;
 }
+// macOS embeds the npm SDK and needs the standalone signed executables,
+// not the nested CuaDriver.app shipped in the macOS CLI archive.
+const targets = ["darwin", "linux", "windows"].flatMap((platform) =>
+  ["arm64", "x86_64"].map((arch) => platform + "-" + arch),
+);
+function archiveName(version, target) {
+  if (!targets.includes(target)) throw Error("Unsupported Cua architecture");
+  const suffix = target.startsWith("darwin-")
+    ? "-binary.tar.gz"
+    : target.startsWith("windows-")
+      ? "-cli.zip"
+      : "-cli.tar.gz";
+  return "cua-driver-rs-" + version + "-" + target + suffix;
+}
 function manifest(version, release) {
   if (release.draft || release.tag_name !== "cua-driver-rs-v" + version)
     throw Error("Wrong Cua release");
   const hashes = {};
-  for (const target of [
-    "darwin-universal",
-    "linux-arm64",
-    "linux-x86_64",
-    "windows-arm64",
-    "windows-x86_64",
-  ]) {
-    const name =
-      "cua-driver-rs-" +
-      version +
-      "-" +
-      target +
-      "-binary." +
-      (target.startsWith("windows") ? "zip" : "tar.gz");
-    const digest = release.assets.find((asset) => asset.name === name)?.digest;
+  for (const target of targets) {
+    const name = archiveName(version, target);
+    const matches = release.assets.filter((asset) => asset.name === name);
+    const digest =
+      matches.length === 1 && matches[0].state === "uploaded"
+        ? matches[0].digest
+        : null;
     if (!/^sha256:[0-9a-f]{64}$/.test(digest))
       throw Error("Missing archive or digest for " + target);
     hashes[target] = digest.slice(7);
@@ -74,4 +80,4 @@ if (require.main === module)
     console.error(error);
     process.exitCode = 1;
   });
-module.exports = { manifest, newer };
+module.exports = { archiveName, manifest, newer };

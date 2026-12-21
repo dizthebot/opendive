@@ -1,7 +1,7 @@
 {
   "name": "opendive",
   "productName": "OpenDive",
-  "version": "1.11.3",
+  "version": "1.11.4",
   "private": true,
   "description": "Control your desktop by voice or text",
   "author": "elreco and OpenDive contributors",
@@ -104,7 +104,16 @@
       "bin/opendive.cjs",
       {
         "from": "vendor/${platform}-${arch}",
-        "to": "cua"
+        "to": "cua",
+        "filter": [
+          "cua-driver",
+          "cua-cursor-theme",
+          "cua-driver.exe",
+          "cua-cursor-theme.exe",
+          "cua-driver-uia.exe",
+          "wayland-helper/**",
+          "opendive-screen.dylib"
+        ]
       },
       {
         "from": "packaging/cua",
@@ -160,7 +169,7 @@
     "@google/genai": "3.11.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@tesseract.js-data/eng": "1.0.0",
-    "@trycua/cua-driver": "0.77.1",
+    "@trycua/cua-driver": "0.82.1",
     "electron-updater": "6.8.11",
     "eventsource-parser": "3.1.1",
     "koffi": "^3.5.0",

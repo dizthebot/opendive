@@ -79,6 +79,12 @@ jobs:
         run: npm run test:mcp
       - name: Package and inspect application
         run: npm run pack -- --publish never
+      - name: Check packaged Cua tools, permissions and cursor on X11
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:driver -- --packaged dist/linux-unpacked/resources/cua
+      - name: Check packaged Cua tools, permissions and cursor on Windows
+        if: runner.os == 'Windows'
+        run: npm run test:driver -- --packaged dist/win-unpacked/resources/cua
       - name: Load the native Cua SDK from the packaged macOS app
         if: runner.os == 'macOS'
         run: ELECTRON_RUN_AS_NODE=1 dist/mac/OpenDive.app/Contents/MacOS/OpenDive scripts/check-cua.js --packaged-mac x64

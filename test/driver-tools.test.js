@@ -538,3 +538,35 @@ test("a requested postcondition needs evidence even when all inputs were deliver
     assert.equal(calls, 1);
   }
 });
+
+test("retired Cua requests and obsolete capture options never reach review or dispatch", async () => {
+  const names = [
+    "get_accessibility_tree",
+    "install_ffmpeg",
+    "replay_trajectory",
+  ];
+  const client = {
+    connect: async () =>
+      new Map([...names, "get_window_state"].map((n) => [n, {}])),
+    call: assert.fail,
+  };
+  const run = (tool, args = {}) =>
+    modelTool(
+      client,
+      { text: JSON.stringify({ tool, arguments: args }) },
+      new AbortController().signal,
+      assert.fail,
+    );
+  assert.deepEqual(JSON.parse(await run("tools")), ["get_window_state"]);
+  for (const name of names)
+    await assert.rejects(run(name), /get_window_state|retired/);
+  for (const fields of [
+    { capture_mode: "screenshot" },
+    { max_dimension: 100 },
+  ]) {
+    await assert.rejects(
+      run("get_window_state", { pid: 1, window_id: 2, ...fields }),
+      /include_accessibility_tree.*max_image_dimension/,
+    );
+  }
+});
