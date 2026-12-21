@@ -51,7 +51,7 @@ class SpeechOnset {
 }
 function beginUtterance(client) {
   const revision = client.speech.recognize && client.voiceRevision?.();
-  client.interrupt();
+  if (!client.continueUtterance?.()) client.interrupt();
   client.speech.revision = revision;
   client.status("Listening…");
 }
