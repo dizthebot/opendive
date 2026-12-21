@@ -570,3 +570,64 @@ test("retired Cua requests and obsolete capture options never reach review or di
     );
   }
 });
+
+test("a focus interruption protects the attempted click without claiming delivery", async () => {
+  const { Recovery } = require("../app/tasks");
+  const { uncertainResult } = require("../app/turn-result");
+  const control = (name) => ({ tool: "click", args: { role: "Button", name } });
+  const step = request({
+    app: "Fixture",
+    steps: [control("Begin"), control("Continue"), control("Finish")],
+  });
+  for (const [phase, code, sent] of [
+    ["action", "input_interrupted", null],
+    ["wait_for", "timeout", 1],
+    ["find", "not_found", 1],
+    ["time_budget", "time_budget", 1],
+    ["expect", "timeout", 2],
+  ]) {
+    let sequence;
+    const recovery = new Recovery();
+    const reply = await modelTool(
+      {
+        connect: async () => tools,
+        call: async () => ({
+          ok: false,
+          executed: 2,
+          failed_step: 1,
+          steps: [
+            { index: 0, ok: true },
+            { index: 1, ok: false, phase, code },
+          ],
+        }),
+      },
+      step,
+      new AbortController().signal,
+      async () => {},
+      (ok, report) => {
+        assert.equal(ok, false);
+        sequence = report;
+        recovery.partial(step, report);
+      },
+    );
+    assert.equal(sequence.sent, sent);
+    assert.equal(sequence.attempted, 2);
+    assert.equal(!!sequence.failedExpectation, phase === "expect");
+    assert.match(reply, /Not run: click/);
+    if (phase === "action") {
+      assert.match(reply, /delivery is unknown/);
+      assert.match(
+        uncertainResult({
+          steps: [{ action: "run_steps", state: "Unconfirmed", sequence }],
+        }),
+        /Dispatch count unknown/,
+      );
+      const retry = (name) =>
+        recovery.assertFresh(
+          request({ app: "Fixture", steps: [control(name)] }),
+        );
+      assert.throws(() => retry("Continue"), { code: "ALREADY_SENT" });
+      retry("Finish");
+    }
+  }
+});

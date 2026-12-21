@@ -864,25 +864,35 @@ async function modelTool(
       report.failed_step == null &&
       report.executed === args.steps.length &&
       report.ok !== false;
-    const sent =
+    // Cua counts step reports in "executed", including a step stopped by
+    // its focus guard. Keep that step protected against replay, but never
+    // count a failed dispatch as a confirmed input in History.
+    const executed =
       Number.isSafeInteger(report.executed) &&
       report.executed >= 0 &&
       report.executed <= args.steps.length
         ? report.executed
         : null;
-    // A failed postcondition counts its input in "executed". A failed
-    // dispatch may not. Use the zero-based stop index only if consistent
-    // with the number executed; otherwise keep the conservative bound.
     const failed = report.failed_step;
     const attempted =
       !complete &&
-      sent != null &&
+      executed != null &&
       Number.isSafeInteger(failed) &&
       failed >= 0 &&
       failed < args.steps.length &&
-      (failed === sent || failed + 1 === sent)
+      (failed === executed || failed + 1 === executed)
         ? failed + 1
         : undefined;
+    const failure =
+      attempted != null && Array.isArray(report.steps)
+        ? report.steps.find((s) => s?.index === failed && s.ok === false)
+        : undefined;
+    const sent =
+      failure?.phase === "action"
+        ? null
+        : ["wait_for", "find", "time_budget"].includes(failure?.phase)
+          ? failed
+          : executed;
     const details = toolJson(report);
     const state = observation && toolJson(observation);
     const feedback =
@@ -892,16 +902,7 @@ async function modelTool(
     onBatch?.(complete, {
       sent,
       ...(attempted != null && { attempted }),
-      ...(!complete &&
-      sent > 0 &&
-      attempted === sent &&
-      Array.isArray(report.steps) &&
-      report.steps.some(
-        (item) =>
-          item?.index === failed &&
-          item.phase === "expect" &&
-          item.ok === false,
-      )
+      ...(failure?.phase === "expect" && attempted === sent
         ? { failedExpectation: true }
         : {}),
       total: args.steps.length,
@@ -919,20 +920,18 @@ async function modelTool(
     // the selected scope. Keep the driver's evidence and never retry here.
     const unavailable =
       !foreground &&
-      !complete &&
-      Array.isArray(report.steps) &&
-      report.steps.some(
-        (item) =>
-          item?.index === failed &&
-          item.phase === "action" &&
-          item.ok === false &&
-          item.code === "background_unavailable",
-      );
-    const guidance = unavailable
-      ? "Background delivery failed for that operation. Stay in the selected window. Inspect the current state before choosing another supported element action." +
-        (args.steps[failed]?.tool === "type_text" ? editGuidance(tools) : "") +
-        " "
-      : "";
+      failure?.phase === "action" &&
+      failure.code === "background_unavailable";
+    const guidance =
+      failure?.code === "input_interrupted"
+        ? "Input interrupted. The step count includes the interrupted action. Its delivery is unknown. Recheck the intended window without changing focus or repeating the action. "
+        : unavailable
+          ? "Background delivery failed for that operation. Stay in the selected window. Inspect the current state before choosing another supported element action." +
+            (args.steps[failed]?.tool === "type_text"
+              ? editGuidance(tools)
+              : "") +
+            " "
+          : "";
     return (
       (complete
         ? "Only these actions were sent in this batch: " +

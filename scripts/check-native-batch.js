@@ -169,10 +169,20 @@ async function checkStop(driver, win, target) {
   const events = () =>
     win.webContents.executeJavaScript("window.events.slice()");
   const rows = [];
+  const desktop = require("../app/native");
+  const handle = BigInt(target.window_id);
   for (let n = 0; n <= 10; n++) {
     await win.loadURL("data:text/html," + encodeURIComponent(source));
-    win.showInactive();
+    // Keep focus constant to isolate Stop from Cua's independent focus
+    // guard. Only the test window is activated. Delivery stays background.
+    win.show();
+    win.focus();
     const tools = definitions(await driver.connect());
+    for (let i = 0; i < 3 && desktop.active() !== handle; i++) {
+      desktop.focus(handle);
+      await wait(150);
+    }
+    assert.equal(desktop.active(), handle, "Stop fixture must own focus");
     const [plan] = actions(tools, "run_steps", {
       ...target,
       steps: [
@@ -202,6 +212,7 @@ async function checkStop(driver, win, target) {
         assert.equal(args.pid, target.pid);
         assert.equal(args.window_id, target.window_id);
         assert.equal(args.delivery_mode, "background");
+        assert.equal(desktop.active(), handle);
       },
       (complete, report) => {
         batch = { complete, sent: report.sent };

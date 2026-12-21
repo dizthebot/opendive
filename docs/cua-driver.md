@@ -187,6 +187,8 @@ Review the [debugging risks](../SECURITY.md#browser-access) before connecting. T
 
 ## Using existing tool requests with Cua 0.82
 
+Cua can stop a sequence when focus changes. Its `executed` count includes the interrupted step. When delivery is uncertain, OpenDive shows an unknown dispatch count in History, protects the attempted step against replay and asks for a fresh observation. Check which actions reached the app before continuing.
+
 Use `get_window_state` with `include_accessibility_tree` for control details. For direct calls, use `include_screenshot` and `max_image_dimension` for images. OpenDive disables screenshots on model-requested window reads. The previous `get_accessibility_tree`, `install_ffmpeg` and `replay_trajectory` tools are gone. Cua's removal of Computer History does not affect the local OpenDive History list.
 
 OpenDive still uses the individual MCP tools and keeps the existing browser allowlist. Upgrading does not grant access to new browsers or profiles.
