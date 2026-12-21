@@ -159,9 +159,12 @@ async function checkStop(driver, win, target) {
   // A second button becomes available only after the first click. Compare
   // a complete control run with interruptions of the very same native plan.
   const source = `<title>Interrupt fixture</title><button onclick="
-    window.events.push(performance.now());
+    window.events.push({label:this.textContent, at:performance.now()});
     setTimeout(() => document.querySelectorAll('button')[1].textContent='Continue', 400)
-  ">Begin</button><button onclick="window.events.push(performance.now())">Pending</button>
+  ">Begin</button><button onclick="
+    window.events.push({label:this.textContent, at:performance.now()});
+    this.textContent='Finished'
+  ">Pending</button>
   <script>window.events=[]</script>`;
   const events = () =>
     win.webContents.executeJavaScript("window.events.slice()");
@@ -182,10 +185,14 @@ async function checkStop(driver, win, target) {
           tool: "click",
           args: { role: "Button", name: "Continue" },
           wait_for: { role: "Button", name: "Continue", timeout_ms: 1200 },
+          // UI Automation can return before the renderer receives the click.
+          // Require its visible effect, then verify both handlers independently.
+          expect: [{ role: "Button", name: "Finished", timeout_ms: 1200 }],
         },
       ],
     });
     const abort = new AbortController();
+    let batch;
     const pending = modelTool(
       driver,
       plan,
@@ -196,10 +203,15 @@ async function checkStop(driver, win, target) {
         assert.equal(args.window_id, target.window_id);
         assert.equal(args.delivery_mode, "background");
       },
-      undefined,
+      (complete, report) => {
+        batch = { complete, sent: report.sent };
+      },
       false,
     ).then(
-      () => true,
+      (reply) => {
+        if (!n && !batch?.complete) console.log(reply.slice(0, 1500));
+        return true;
+      },
       (err) => {
         if (!abort.signal.aborted) throw err;
         return false;
@@ -207,7 +219,13 @@ async function checkStop(driver, win, target) {
     );
     if (!n) {
       assert(await pending);
-      assert.equal((await events()).length, 2);
+      const hits = await events();
+      console.log("Uninterrupted native control", batch, hits);
+      assert.deepEqual(batch, { complete: true, sent: 2 });
+      assert.deepEqual(
+        hits.map((hit) => hit.label),
+        ["Begin", "Continue"],
+      );
       continue;
     }
     const deadline = performance.now() + 3000;
@@ -230,11 +248,14 @@ async function checkStop(driver, win, target) {
       n,
       hits: hits.length,
       afterStop: hits.length - marker.count,
-      lastInputMs: Math.max(0, hits.at(-1) - marker.at),
+      lastInputMs: Math.max(0, hits.at(-1).at - marker.at),
       settledMs,
     };
     console.log(JSON.stringify(row));
-    assert.equal(hits.length, 1);
+    assert.deepEqual(
+      hits.map((hit) => hit.label),
+      ["Begin"],
+    );
     rows.push(row);
   }
   assert(rows.every((row) => !row.afterStop));
