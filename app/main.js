@@ -1483,7 +1483,10 @@ function finish(message, replyProvider, outcome) {
       text: liveFeedback,
     });
     broadcast.task = null;
-  } else if (accepted && replyProvider) readAnswer(message, replyProvider);
+  } else if (accepted && replyProvider) {
+    showCaption(message, false);
+    readAnswer(message, replyProvider);
+  }
   ui("busy", false);
   if (!voice) {
     if (!numbers.active) globalShortcut.unregister("Escape");
@@ -1642,6 +1645,39 @@ function mark(s, guidance = false) {
   overlay.webContents.send("mark", { ...s, guide: guidance === true });
   clearTimeout(clearMarks);
   if (s.action !== "numbers") clearMarks = setTimeout(clearOverlay, 7000);
+}
+function showCaption(raw, streaming = false) {
+  if (!overlay || overlay.isDestroyed() || numbers.active) return;
+  const cleaned = reader.plainReply(raw);
+  if (!cleaned) return;
+  const text =
+    cleaned.length > 280 ? cleaned.slice(0, 279).trimEnd() + "…" : cleaned;
+  const bounds = shared().bounds;
+  let x = Math.round(bounds.width / 2);
+  let y = 92;
+  if (bar && !bar.isDestroyed()) {
+    const b = bar.getBounds();
+    const cx = b.x - bounds.x + b.width / 2;
+    const below = b.y - bounds.y + b.height + 10;
+    if (cx >= 0 && cx <= bounds.width) {
+      x = Math.round(Math.max(180, Math.min(bounds.width - 180, cx)));
+      y =
+        below > bounds.height - 110
+          ? Math.max(24, Math.round(b.y - bounds.y - 68))
+          : Math.round(below);
+    }
+  }
+  if (!overlay.isVisible()) overlay.setBounds(bounds);
+  overlay.showInactive();
+  overlay.webContents.send("mark", {
+    action: "caption",
+    text,
+    streaming,
+    x,
+    y,
+  });
+  clearTimeout(clearMarks);
+  clearMarks = setTimeout(clearOverlay, streaming ? 20000 : 6500);
 }
 const browserContext = (check) =>
   process.platform === "win32"
@@ -2604,8 +2640,10 @@ function connect() {
           !guard.resultPending &&
           !journal.active?.remaining &&
           !uncertainResult(journal.active)
-        )
+        ) {
           replies.preview(text);
+          showCaption(text, true);
+        }
       } else status(text);
     },
     frame: async (background = false) => {

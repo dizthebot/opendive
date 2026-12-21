@@ -115,14 +115,57 @@
       .guide.line span {
         transform: translateY(-110%);
       }
+      .caption {
+        position: fixed;
+        left: 50%;
+        top: 92px;
+        transform: translateX(-50%);
+        max-width: min(560px, 76vw);
+        padding: 10px 18px;
+        border-radius: 14px;
+        background: rgba(20, 16, 24, 0.8);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+        color: #fff8f1;
+        font:
+          500 16px/1.45 "DM Sans",
+          "Segoe UI",
+          system-ui,
+          sans-serif;
+        text-align: center;
+        text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+        pointer-events: none;
+        white-space: pre-wrap;
+        word-break: break-word;
+        z-index: 10;
+      }
+      .caption.streaming::after {
+        content: "";
+        display: inline-block;
+        width: 2px;
+        height: 1em;
+        margin-left: 4px;
+        vertical-align: -0.14em;
+        border-radius: 2px;
+        background: #ff9e73;
+      }
       @media (prefers-reduced-motion: no-preference) {
         .guide.label:not(.arrow, .card, .pen, .marker, [data-step])::after {
           animation: focus-ring 850ms ease-out 2;
+        }
+        .caption.streaming::after {
+          animation: caption-blink 900ms steps(2, start) infinite;
         }
       }
       @keyframes focus-ring {
         to {
           transform: scale(2.2);
+          opacity: 0;
+        }
+      }
+      @keyframes caption-blink {
+        to {
           opacity: 0;
         }
       }

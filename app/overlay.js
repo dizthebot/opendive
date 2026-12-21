@@ -15,6 +15,29 @@ function stroke(el, s) {
   el.append(svg);
 }
 dive.on("mark", (s) => {
+  if (s.action === "caption") {
+    let el = document.querySelector(".caption");
+    if (!s.text) {
+      el?.remove();
+      return;
+    }
+    if (!el) {
+      el = document.createElement("div");
+      el.className = "caption";
+      document.body.append(el);
+    }
+    el.dir = "auto";
+    el.textContent = s.text;
+    el.classList.toggle("streaming", Boolean(s.streaming));
+    if (Number.isFinite(s.x) && Number.isFinite(s.y)) {
+      el.style.left = s.x + "px";
+      el.style.top = s.y + "px";
+    } else {
+      el.style.left = "50%";
+      el.style.top = "92px";
+    }
+    return;
+  }
   if (s.action === "numbers") {
     document.body.replaceChildren(
       ...s.points.map(({ x, y }, i) => {
