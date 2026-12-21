@@ -1,4 +1,7 @@
 const korean = {
+  "Show reply captions": "답변 자막 표시",
+  "Assistant replies appear next to the bar. Screen sharing and recordings may include them.":
+    "도우미의 답변이 표시줄 옆에 나타납니다. 화면을 공유하거나 녹화할 때 답변이 보일 수 있습니다.",
   "Paused · Focus the intended window and try again.":
     "일시 중지 · 대상 창을 선택한 후 다시 시도하세요.",
   "Screen capture and desktop control let OpenDive work with your apps. The microphone is optional. Tests stay on this computer.":
@@ -452,6 +455,9 @@ const korean = {
 };
 
 const simplifiedChinese = {
+  "Show reply captions": "显示回复字幕",
+  "Assistant replies appear next to the bar. Screen sharing and recordings may include them.":
+    "助手的回复显示在命令栏旁边。共享或录制屏幕时，回复可能会出现在画面中。",
   "Paused · Focus the intended window and try again.":
     "已暂停 · 请选中目标窗口后重试。",
   "Screen capture and desktop control let OpenDive work with your apps. The microphone is optional. Tests stay on this computer.":
@@ -979,6 +985,9 @@ const simplifiedChinese = {
 };
 
 const traditionalChinese = {
+  "Show reply captions": "顯示回覆字幕",
+  "Assistant replies appear next to the bar. Screen sharing and recordings may include them.":
+    "助理的回覆會顯示在命令列旁。分享或錄製螢幕時，回覆可能會出現在畫面中。",
   "Paused · Focus the intended window and try again.":
     "已暫停 · 請選取目標視窗後重試。",
   "Screen capture and desktop control let OpenDive work with your apps. The microphone is optional. Tests stay on this computer.":

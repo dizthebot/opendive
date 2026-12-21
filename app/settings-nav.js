@@ -112,6 +112,8 @@ const settingsNav = (() => {
       $("loginHint"),
       $("loginError"),
       $("loginUnavailable"),
+      row("replyCaptions"),
+      $("captionHint"),
       $("windowsBar"),
       $("appVersion").closest(".permission"),
       $("updateRow"),

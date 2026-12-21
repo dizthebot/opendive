@@ -1023,6 +1023,7 @@ async function openSettings(
   for (const key of ["barInTaskbar", "captureBar"])
     $(key).checked = prefs[key] === true;
   $("showCursor").checked = prefs.showCursor;
+  $("replyCaptions").checked = prefs.replyCaptions;
   $("autoBrowser").checked = prefs.autoBrowser === true;
   $("debugNotice").hidden = !prefs.autoBrowser;
   $("linuxBrowserHint").hidden = prefs.platform !== "linux";
@@ -1273,6 +1274,7 @@ $("automaticUpdates").onchange = async () => {
 $("studio").onclick = () => dive.invoke("studio").catch(fail);
 for (const key of [
   "speakReplies",
+  "replyCaptions",
   "cuaTheme",
   "geminiVoice",
   "apiVoice",
@@ -1281,7 +1283,7 @@ for (const key of [
 ]) {
   const el = $(key);
   el.onchange = async () => {
-    const field = key === "speakReplies" ? "checked" : "value";
+    const field = el.type === "checkbox" ? "checked" : "value";
     el.disabled = true;
     try {
       if (key === "reader") {
@@ -1298,7 +1300,7 @@ for (const key of [
       fail(e);
     } finally {
       el.disabled = false;
-      if (key !== "cuaTheme") {
+      if (key !== "cuaTheme" && key !== "replyCaptions") {
         updateReplyVoices();
         refreshVoice();
       }
