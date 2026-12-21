@@ -312,6 +312,8 @@ On Windows x64 10.0.26300 with Cua 0.77.1, run `node scripts/start.js scripts/ch
 
 Before the fix, the request rejected in 1 ms but a second click arrived **479 ms after cancellation** (one failed run). After the fix, 10/10 runs delivered exactly one click with no later input. Residual time p50/p95 was 0/0 ms. The first local run measured 1/2 ms to request rejection. Repeating the test with click times and the cancellation marker on the same renderer clock gave 0/1 ms to rejection (rounded) and again zero trailing clicks. This measures the abort signal at the driver boundary. It excludes speech detection, key handling, UI latency and gestures already delivered to the OS. The macOS embedded host was not tested here.
 
+The [OpenDive 1.11.4 Windows x64 check](https://github.com/elreco/opendive/actions/runs/50744268487/job/156586343294) used Cua Driver 0.82.1. The test kept the fixture focused so Cua’s focus guard could not stop the sequence independently. The control delivered both clicks and showed the expected final label. In all ten interrupted runs the window received only the first click, with no input after Stop. The request rejected in 1 ms in each run, rounded to the nearest millisecond.
+
 ### Live ChatGPT on isolated tasks
 
 Windows x64 10.0.26300, same development version and driver pin, no warm-ups, no skips. With `OPENDIVE_BENCH_LABELS=1`, run `npm run bench:stress -- chatgpt gpt-6.3-astra` in a signed-in test environment. This uses provider quota and only synthetic windows. The adapter sends captured images and synthetic control names. Native input, the microphone and the approval UI are excluded.
