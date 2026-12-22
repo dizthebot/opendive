@@ -163,7 +163,7 @@ test("partial work generates safe advice and a bounded execution record", () => 
     state: "Unconfirmed",
     sequence: { sent: 1, total: 2 },
   }));
-  const record = w.nextStep(steps);
+  const record = w.nextStep({ steps });
   assert.doesNotMatch(record, /type|secret/);
   assert.match(record, /1\/2 sent/);
   assert.match(w.diagnostic({ steps }), /already run/);

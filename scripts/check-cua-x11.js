@@ -98,10 +98,10 @@ async function exercise() {
       document.getElementById("field").focus();
     }`);
     const field = await capture();
-    const invalid = plan([], "desktop", { steps: [{ action: "type" }] });
+    const invalid = plan(undefined, "desktop", { steps: [{ action: "type" }] });
     assert(!invalid.steps && invalid.feedback.includes("No actions ran"));
     const text = "hello";
-    const { steps } = plan([], "desktop", {
+    const { steps } = plan(undefined, "desktop", {
       steps: [{ action: "type", text }],
     });
     const [type] = steps;

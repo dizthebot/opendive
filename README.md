@@ -42,11 +42,11 @@ The [desktop companion](docs/desktop-companion.md) has four modes. Choose **Dry 
 
 **Already use ChatGPT?** [Connect your account](https://elreco.github.io/opendive/#chatgpt) in **Settings → Connection → ChatGPT subscription · Codex**. You need [Codex CLI](https://developers.openai.com/codex/cli/) and a plan with Codex access. No API key is required. Your plan’s Codex usage limits apply.
 
-**Optional live video** · Enable **GPT-Live 1.2** in that connection for continuous main-screen video and two-way voice. Start manually with the microphone. This preview requires a separately billed OpenAI API key. [How sharing and actions work](https://elreco.github.io/opendive/guides/voice/#how-do-i-use-gpt-live-1-2-with-chatgpt).
+**Optional live video** · With ChatGPT selected, enable **GPT-Live 1.2** under **Settings → Voice & language** for continuous main-screen video and two-way voice. Start manually with the microphone. This preview requires a separately billed OpenAI API key. [How sharing and actions work](https://elreco.github.io/opendive/guides/voice/#how-do-i-use-gpt-live-1-2-with-chatgpt).
 
 1. **Try the bar.** Choose **Skip for now**, enter `label Hello` and press Enter. Try `open downloads`. Both work without an account.
 2. **Choose a connection** for a request like “Where is the export button?” Open **Settings → Connection**, select a model and check **Permissions** before speaking.
-3. **Preview an action.** Select **Dry run** and ask for a change. Check the first proposed steps, then switch to **Drive** to send input.
+3. **Preview an action.** Select **Dry run** and ask for a change. Check the first proposed steps, then switch to **Drive** to send input. OpenDive automatically offers [native Cua tools](docs/cua-driver.md#native-sequences) to compatible models.
 
 ![Preview a proposed action in the OpenDive bar](docs/screenshots/simulation.png)
 

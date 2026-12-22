@@ -279,56 +279,6 @@
               Get Codex CLI ↗
             </button>
           </div>
-          <div id="chatVoice" hidden>
-            <label class="row"
-              >GPT-Live 1.2 · Preview<input
-                id="liveVideo"
-                type="checkbox"
-                aria-describedby="liveHint"
-            /></label>
-            <p id="liveHint">
-              Start voice to stream your microphone and entire main screen to
-              OpenAI until Stop, even when muted. ChatGPT handles actions.
-              Requires separate API billing.
-            </p>
-            <div id="liveOptions" hidden>
-              <label class="row"
-                >Remember what I point to<input
-                  id="liveReference"
-                  type="checkbox"
-                  aria-describedby="referenceHelp"
-              /></label>
-              <p id="referenceHelp">
-                When Live delegates a request, include one small image from the
-                shared video near the start of your speech with the current
-                screen in ChatGPT. The earlier image is a reference only.
-              </p>
-              <label for="liveKey"
-                >OpenAI API key · shared with OpenAI Realtime</label
-              >
-              <input
-                id="liveKey"
-                type="password"
-                autocomplete="off"
-                spellcheck="false"
-              />
-              <p>
-                AI-generated voice. Use Stop or Esc to end sharing. Approve
-                actions on screen.
-              </p>
-            </div>
-            <label class="row"
-              >Use local Whisper for voice<input
-                type="checkbox"
-                id="localVoice"
-                aria-describedby="chatVoiceDetail"
-            /></label>
-            <p id="chatVoiceDetail">
-              Run simple commands like “scroll down” on this computer. Other
-              requests send text and a screenshot to ChatGPT. Requires a local
-              Whisper server.
-            </p>
-          </div>
           <div id="localPanel" hidden>
             <div class="row">
               <span id="localState" role="status"></span>
@@ -389,63 +339,117 @@
             autocomplete="off"
             spellcheck="false"
           />
-          <div id="replyOptions" hidden>
-            <label class="row" for="speakReplies"
-              >Speak replies<input type="checkbox" id="speakReplies"
-            /></label>
-            <label id="readerRow" class="row" hidden
-              >Reply engine
-              <select id="reader" aria-describedby="replyHint">
-                <option value="system">On device · System voice</option>
-                <optgroup label="Google · API key required">
-                  <option value="gemini-3.8-flash-lite-tts">
-                    Gemini 3.8 Flash-Lite TTS
-                  </option>
-                  <option value="gemini-3.8-flash-tts">
-                    Gemini 3.8 Flash TTS
-                  </option>
-                </optgroup>
-                <optgroup label="OpenAI · API key required">
-                  <option value="gpt-realtime-2.1-mini">
-                    GPT Realtime 2.1 Mini
-                  </option>
-                  <option value="gpt-realtime-2.1">GPT Realtime 2.1</option>
-                </optgroup>
-              </select>
-            </label>
-            <label class="row" id="systemVoiceRow" hidden
-              >Device voice<select id="systemVoice"></select
-            ></label>
-            <label class="row" id="geminiVoiceRow" hidden
-              >Gemini voice<select
-                id="geminiVoice"
-                aria-describedby="replyHint"
-              ></select
-            ></label>
-            <label class="row" id="apiVoiceRow" hidden
-              >OpenAI Realtime voice<select
-                id="apiVoice"
-                aria-describedby="replyHint"
-              ></select
-            ></label>
-            <p id="replyHint"></p>
-          </div>
+          <p id="notice"></p>
+          <p id="fallback" hidden></p>
           <div class="languagePicker">
             <label for="language">Language</label>
             <select id="language" aria-describedby="languageHint"></select>
           </div>
           <p id="languageHint" aria-live="polite"></p>
           <p id="languageExamples" hidden></p>
-          <div id="speedOptions" hidden>
-            <label for="speed">Processing speed</label>
-            <select id="speed"></select>
-            <p>
-              Faster tiers use more of your ChatGPT allowance. They also shorten
-              the pause for direct voice input to ChatGPT.
-            </p>
-          </div>
-          <p id="notice"></p>
-          <p id="fallback" hidden></p>
+          <details id="setupOptions">
+            <summary>More options</summary>
+            <div id="speedOptions" hidden>
+              <label for="speed">Processing speed</label>
+              <select id="speed"></select>
+              <p>
+                Faster tiers use more of your ChatGPT allowance. They also
+                shorten the pause for direct voice input to ChatGPT.
+              </p>
+            </div>
+            <div id="chatVoice" hidden>
+              <label class="row"
+                >GPT-Live 1.2 · Preview<input
+                  id="liveVideo"
+                  type="checkbox"
+                  aria-describedby="liveHint"
+              /></label>
+              <p id="liveHint">
+                Start voice to stream your microphone and entire main screen to
+                OpenAI until Stop, even when muted. ChatGPT handles actions.
+                Requires separate API billing.
+              </p>
+              <div id="liveOptions" hidden>
+                <label class="row"
+                  >Remember what I point to<input
+                    id="liveReference"
+                    type="checkbox"
+                    aria-describedby="referenceHelp"
+                /></label>
+                <p id="referenceHelp">
+                  When Live delegates a request, include one small image from
+                  the shared video near the start of your speech with the
+                  current screen in ChatGPT. The earlier image is a reference
+                  only.
+                </p>
+                <label for="liveKey"
+                  >OpenAI API key · shared with OpenAI Realtime</label
+                >
+                <input
+                  id="liveKey"
+                  type="password"
+                  autocomplete="off"
+                  spellcheck="false"
+                />
+                <p>
+                  AI-generated voice. Use Stop or Esc to end sharing. Approve
+                  actions on screen.
+                </p>
+              </div>
+              <label class="row"
+                >Use local Whisper for voice<input
+                  type="checkbox"
+                  id="localVoice"
+                  aria-describedby="chatVoiceDetail"
+              /></label>
+              <p id="chatVoiceDetail">
+                Run simple commands like “scroll down” on this computer. Other
+                requests send text and a screenshot to ChatGPT. Requires a local
+                Whisper server.
+              </p>
+            </div>
+            <div id="replyOptions" hidden>
+              <label class="row" for="speakReplies"
+                >Speak replies<input type="checkbox" id="speakReplies"
+              /></label>
+              <label id="readerRow" class="row" hidden
+                >Reply engine
+                <select id="reader" aria-describedby="replyHint">
+                  <option value="system">On device · System voice</option>
+                  <optgroup label="Google · API key required">
+                    <option value="gemini-3.8-flash-lite-tts">
+                      Gemini 3.8 Flash-Lite TTS
+                    </option>
+                    <option value="gemini-3.8-flash-tts">
+                      Gemini 3.8 Flash TTS
+                    </option>
+                  </optgroup>
+                  <optgroup label="OpenAI · API key required">
+                    <option value="gpt-realtime-2.1-mini">
+                      GPT Realtime 2.1 Mini
+                    </option>
+                    <option value="gpt-realtime-2.1">GPT Realtime 2.1</option>
+                  </optgroup>
+                </select>
+              </label>
+              <label class="row" id="systemVoiceRow" hidden
+                >Device voice<select id="systemVoice"></select
+              ></label>
+              <label class="row" id="geminiVoiceRow" hidden
+                >Gemini voice<select
+                  id="geminiVoice"
+                  aria-describedby="replyHint"
+                ></select
+              ></label>
+              <label class="row" id="apiVoiceRow" hidden
+                >OpenAI Realtime voice<select
+                  id="apiVoice"
+                  aria-describedby="replyHint"
+                ></select
+              ></label>
+              <p id="replyHint"></p>
+            </div>
+          </details>
         </section>
         <section id="permissionPage" hidden>
           <p id="intro">
@@ -644,11 +648,10 @@
             </p>
           </div>
           <div class="driverCard">
-            <strong>Cua Driver</strong
+            <strong>Desktop control</strong
             ><button type="button" id="studio">Apps &amp; tools ↗</button>
             <p id="driverHint">
-              OpenDive uses Cua automatically. Open this panel to check the
-              connection or test a tool.
+              OpenDive uses Cua automatically. No extra setup is needed.
             </p>
           </div>
           <label class="row" for="showCursor"
@@ -710,7 +713,7 @@
           </div>
           <label class="row" for="reviewMode"
             >Action approval
-            <select id="reviewMode" aria-describedby="riskHint reviewHint">
+            <select id="reviewMode" aria-describedby="reviewHint riskHint">
               <option value="all">Ask for sensitive actions</option>
               <option value="matters">Ask for consequential actions</option>
               <option value="clicks">Ask for clicks only</option>
@@ -718,17 +721,10 @@
               <option value="automatic">Never ask</option>
             </select>
           </label>
+          <p id="reviewHint" aria-live="polite"></p>
           <p id="riskHint">
-            Ask for advanced actions keeps the previous Never ask behavior.
-            Select Never ask to also allow native tools, app launches, websites
-            and workflows without review. Tool results may be shared with your
-            model.
-          </p>
-          <p id="reviewHint">
-            “Ask for clicks only” and “Never ask” let the model type, use
-            keyboard shortcuts, record your screen and replace your clipboard
-            without asking. “Never ask” also allows clicks and numbered
-            selections. External MCP clients still need approval.
+            Tool results may be shared with your model. External MCP clients
+            still need approval.
           </p>
           <label class="row" for="voiceApproval"
             >Voice approval<input

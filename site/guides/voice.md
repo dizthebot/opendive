@@ -8,7 +8,7 @@ Changing voice providers changes how speech is processed. In standard mode [Cua 
 
 ## How do I use GPT-Live 1.2 with ChatGPT?
 
-Under **Connection → ChatGPT**, enable **GPT-Live 1.2** and enter an OpenAI API key. Live requires separate API billing. This preview shares the key slot with OpenAI Realtime. Start voice manually to stream your microphone and full main screen to OpenAI over [WebRTC](https://developers.openai.com/api/docs/guides/voice-webrtc?api=live). Muting keeps video on. Stop or Esc ends sharing. Background windows and portal capture are unavailable in this mode.
+Choose ChatGPT in **Connection**. In **Voice & language**, enable **GPT-Live 1.2** and enter an OpenAI API key. Live requires separate API billing. This preview shares the key slot with OpenAI Realtime. Start voice manually to stream your microphone and full main screen to OpenAI over [WebRTC](https://developers.openai.com/api/docs/guides/voice-webrtc?api=live). Muting keeps video on. Stop or Esc ends sharing. Background windows and portal capture are unavailable in this mode.
 
 Watch [a recorded Drive session with GPT-Live 1.2](../../demo/funnel/). OpenDive turns four rows from Google Sheets into a diagram on excalidraw.com. Select **Drive** before starting voice to let Cua Driver click and type. For temporary on-screen instructions, choose **Guide**.
 

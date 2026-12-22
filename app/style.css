@@ -1249,6 +1249,23 @@ button:focus-visible {
     max-width: 100%;
   }
 }
+#setupOptions {
+  margin-top: 14px;
+  padding: 3px 14px;
+  background: var(--field);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+#setupOptions[open] {
+  padding-bottom: 12px;
+}
+#setupOptions summary {
+  font-weight: 650;
+  color: var(--ink);
+}
+#setupOptions #replyOptions {
+  margin-bottom: 0;
+}
 #driverHint {
   clear: both;
   margin: 7px 0 0;

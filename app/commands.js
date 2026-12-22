@@ -284,7 +284,7 @@ const maxSteps = 8;
 const tool = {
   type: "function",
   name: "desktop",
-  description: `Send exactly one desktop step per call. Wait for the returned screen before choosing the next action. Continue the same request until the requested effect is visible or you need the user's help. For predictable multi-action work in a known window prefer run_steps when available. All positions and dimensions use 0 to 1000 on each axis. Specify both x and y for clicks and scrolling. Never rely on the user pointer. Inspect the new screen before the next batch.`,
+  description: `Use named Cua tools for known controls when available. Send exactly one desktop step per call. Wait for the returned screen before choosing the next action. Continue the same request until the requested effect is visible or you need the user's help. For predictable multi-action work in a known window prefer run_steps when available. All positions and dimensions use 0 to 1000 on each axis. Specify both x and y for clicks and scrolling. Never rely on the user pointer. Inspect the new screen before the next batch.`,
   parameters: {
     type: "object",
     required: ["steps"],
@@ -297,7 +297,11 @@ const tool = {
           type: "object",
           required: ["action"],
           properties: {
-            action: { type: "string", enum: actions },
+            // The internal cua envelope is reserved for named calls.
+            action: {
+              type: "string",
+              enum: actions.filter((name) => name !== "cua"),
+            },
             effect: {
               type: "string",
               enum: require("./controls/cost").effects,
@@ -419,6 +423,12 @@ function validate(steps) {
 // Keep the command validator for saved workflows and local aliases strict.
 function modelSteps(steps, singleCommand = false, defer) {
   if (!Array.isArray(steps) || steps.length > maxSteps) return validate(steps);
+  // Local and remote models share this visual schema. Only the native
+  // function adapter may build an internal MCP envelope.
+  if (steps.some((s) => s?.action === "cua"))
+    throw Object.assign(Error("Use a declared action"), {
+      code: "NAMED_TOOL_REQUIRED",
+    });
   const plan = steps.map((step) => {
     if (
       !["open", "launch"].includes(step?.action) ||
@@ -472,6 +482,10 @@ function modelSteps(steps, singleCommand = false, defer) {
 // Only known argument errors can be corrected. Never echo a URL, text,
 // coordinates or exception from the rejected proposal back to a provider.
 const corrections = {
+  NAMED_TOOL_REQUIRED:
+    "Call an advertised Cua function directly with its arguments object. Use desktop for a single visible action. Never embed a native request inside desktop.",
+  NATIVE_TOKEN_REQUIRED:
+    "Use get_window_state to obtain a fresh element_token. Use desktop for visible coordinates. Never override scope or delivery mode.",
   INVALID_DESTINATION:
     "Use visit only for a public HTTPS homepage without a path, query, credentials or port. Use launch only for an installed app name. If the requested destination cannot be opened safely, ask the user.",
   INVALID_POSITION:
@@ -485,7 +499,7 @@ const corrections = {
   INVALID_TEXT:
     "Provide the required nonempty text string for this action. Use at most 5000 characters for typing. Do not invent missing content.",
   INVALID_CUA_REQUEST:
-    "Use a declared native function or a single cua step with text containing a JSON object with tool and an arguments object.",
+    "Call a declared native function with an arguments object.",
 };
 function planFeedback(error) {
   if (Object.hasOwn(corrections, error.code))

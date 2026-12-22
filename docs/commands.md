@@ -74,7 +74,7 @@ Try a display name even if spacing or accents differ, such as `ouvre Whats App`.
 | Type | Result |
 | --- | --- |
 | `open chrome` · `open calculator` · `open notes` | Ask Cua Driver to launch a known application on your system. |
-| `open Firefox` · `ouvre Firefox` | Use an installed application's display name. Find the name in **Settings → Cursor → Apps & tools → Applications**. |
+| `open Firefox` · `ouvre Firefox` | Use an installed application's display name. Find the name in **Settings → Workspace → Apps & tools → Applications**. |
 | `open downloads` · `open my pictures folder` | Open a standard folder in the system file manager. Desktop, Documents and Videos also work. The command accepts only these five folder names. |
 
 ## Move around

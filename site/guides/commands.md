@@ -22,7 +22,7 @@ The label and folder shortcuts are handled by OpenDive. To test the bundled [Cua
 
 ## How do I open an app by name?
 
-Type `open Firefox` in the command bar if Firefox is installed. On Windows, `open browser` uses your default HTTPS browser. If you need the exact name, check **Settings → Cursor → Apps & tools → Applications**. If several names match, choose the right entry yourself. Windows can prevent interaction with elevated apps. [Check desktop permissions](../desktop-control/) if launching works but typing fails.
+Type `open Firefox` in the command bar if Firefox is installed. On Windows, `open browser` uses your default HTTPS browser. If you need the exact name, check **Settings → Workspace → Apps & tools → Applications**. If several names match, choose the right entry yourself. Windows can prevent interaction with elevated apps. [Check desktop permissions](../desktop-control/) if launching works but typing fails.
 
 ## When does a command leave the computer?
 

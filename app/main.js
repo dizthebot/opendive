@@ -2463,8 +2463,10 @@ function connect() {
   if (live) return live;
   const mode = provider();
   const bound = targetWindow;
+  const localModel = ["ollama", "studio", "minicpm"].includes(mode);
+  const nativeDesktop = !bound && !localModel && cua.available;
   let interruption;
-  if (bound && ["ollama", "studio", "minicpm"].includes(mode))
+  if (bound && localModel)
     throw Error(
       "Background window · Choose a connection with native tool support.",
     );
@@ -2486,7 +2488,7 @@ function connect() {
     !simulation &&
     !bound &&
     config.autoBrowser === true &&
-    !["ollama", "studio", "minicpm"].includes(mode);
+    !localModel;
   const model = modelSettings(config, providerEnv)[mode];
   const note = config.memories?.[providerScope(mode, model)];
   return (live = createAgent(key, bound?.browser ? temporaryBrowser : cua, {
@@ -2530,7 +2532,7 @@ function connect() {
     preferences: [
       bound
         ? workspace.instructions(bound, config.reviewMode)
-        : !guide && guideFor(config.reviewMode),
+        : !guide && guideFor(config.reviewMode, nativeDesktop),
       autoBrowser && web.guidance,
       languageInstructions(config.language),
       config.preferences,
@@ -2546,10 +2548,7 @@ function connect() {
         if (!simulation && !guide && journal.active.steps.length) {
           interruption = {
             at: Date.now(),
-            record: workspace.nextStep(
-              journal.active.steps,
-              journal.active.remaining,
-            ),
+            record: workspace.nextStep(journal.active),
           };
         }
         endTask("Interrupted");
@@ -2577,14 +2576,7 @@ function connect() {
       return [
         hint,
         recent,
-        workspace.nextStep(
-          steps,
-          journal.active?.remaining,
-          !bound &&
-            cua.available &&
-            !["ollama", "studio", "minicpm"].includes(mode),
-          journal.active?.recovered,
-        ),
+        workspace.nextStep(journal.active, nativeDesktop),
         current,
       ]
         .filter(Boolean)

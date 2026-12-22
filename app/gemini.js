@@ -9,13 +9,7 @@ const native = require("./driver-tools");
 const WebSocket = require("ws");
 
 const { setTimeout: delay } = require("node:timers/promises");
-const {
-  validate,
-  planFeedback,
-  modelSteps,
-  local,
-  trimSentence,
-} = require("./commands");
+const { validate, planFeedback, local, trimSentence } = require("./commands");
 const { matchLabel, readWords } = require("./pointing");
 const { recoverIdle, ready } = require("./live-recovery");
 const { SpeechOnset } = require("./speech");
@@ -590,7 +584,7 @@ class Gemini {
     }
     if (turn.rounds + calls.length > toolLimit(this)) throw Error(limitMessage);
     const ids = new Set();
-    const batches = calls.map((c) => {
+    for (const c of calls) {
       if (
         !native.supports(this.tools, c.name) ||
         typeof c.id !== "string" ||
@@ -600,15 +594,21 @@ class Gemini {
       )
         throw Error("Invalid Gemini Live tool call.");
       ids.add(c.id);
-      return native.requested(this.tools, c.name, c.args);
-    });
+    }
+    const batches = [];
     if (!this.screen.previous)
       throw Error("Waiting for a screen image. Retry your request.");
     let invalid = false,
       feedback;
-    for (const [i, steps] of batches.entries()) {
+    for (const [i, call] of calls.entries()) {
       try {
-        batches[i] = modelSteps(steps, single, this.defer);
+        batches[i] = native.actions(
+          this.tools,
+          call.name,
+          call.args,
+          this.defer,
+          single,
+        );
       } catch (e) {
         batches[i] = [];
         if (e.code === "INVALID_DESTINATION") invalid = true;
@@ -634,23 +634,26 @@ class Gemini {
             : "No actions ran in this batch. Use visit with a public HTTPS homepage only, or launch with an installed app name. If unsure, ask for clarification.",
         },
       }));
-      for (const message of this.wire.results(
-        results,
-        this.screen.previous.slice(jpeg.length),
-        stop,
-      ))
+      if (!stop) {
+        turn.pending = ids;
+        try {
+          return await this.replyWithObservation(turn, results);
+        } catch (e) {
+          if (this.turn === turn) throw e;
+          return;
+        }
+      }
+      for (const message of this.wire.results(results, null, true))
         this.send(message);
-      if (stop) {
-        turn.controller.abort();
-        this.turn = null;
-        clearTimeout(this.timer);
-        this.done(
-          "Couldn’t open that destination. Try the website’s homepage or the full app name.",
-          false,
-          "Stopped · Destination",
-        );
-        this.renewIfIdle();
-      } else this.deadline(turn);
+      turn.controller.abort();
+      this.turn = null;
+      clearTimeout(this.timer);
+      this.done(
+        "Couldn’t open that destination. Try the website’s homepage or the full app name.",
+        false,
+        "Stopped · Destination",
+      );
+      this.renewIfIdle();
       return;
     }
     if (single) {
@@ -716,14 +719,10 @@ class Gemini {
           response: { output: output || "Executed" },
         });
       }
-      // Calls can still arrive during capture or accessibility reads.
-      const collectSkipped = () => {
-        if (turn.deferred) results.push(...turn.deferred);
-      };
       // The app already knows when an exact one-step request is complete.
       // Acknowledge it without asking the model to act or narrate again.
       if (single && !this.speaker && !this.needsScreen?.()) {
-        collectSkipped();
+        if (turn.deferred) results.push(...turn.deferred);
         for (const message of this.wire.results(results, null, true))
           this.send(message);
         this.turn = null;
@@ -733,27 +732,31 @@ class Gemini {
         this.renewIfIdle();
         return;
       }
-      this.arm();
-      const data = await this.screen.update(this.direct);
-      if (this.turn !== turn) return;
-      const hint = this.observe && (await this.observe(this.screen.previous));
-      if (this.turn !== turn) return;
-      collectSkipped();
-      turn.deferred = null;
-      const feedback = results.at(-1).response;
-      if (hint) feedback.output += "\n" + hint;
-      const goal = turn.request || turn.heard;
-      if (goal && goal.length <= 2048) feedback.task = goal;
-      // Narration produced before the result cannot confirm its outcome.
-      turn.reply = "";
-      turn.played = false;
-      turn.pending = null;
-      this.deadline(turn);
-      for (const message of this.wire.results(results, data))
-        this.send(message);
+      await this.replyWithObservation(turn, results);
     } catch (e) {
       if (this.turn === turn) throw e;
     }
+  }
+  // Recoverable validation errors also need a fresh foreground observation.
+  // Never send the pre-call frame as evidence for another decision.
+  async replyWithObservation(turn, results) {
+    this.arm();
+    const data = await this.screen.update(this.direct);
+    if (this.turn !== turn) return;
+    const hint = this.observe && (await this.observe(this.screen.previous));
+    if (this.turn !== turn) return;
+    if (turn.deferred) results.push(...turn.deferred);
+    turn.deferred = null;
+    const feedback = results.at(-1).response;
+    if (hint) feedback.output += "\n" + hint;
+    const goal = turn.request || turn.heard;
+    if (goal && goal.length <= 2048) feedback.task = goal;
+    // Narration produced before the result cannot confirm its outcome.
+    turn.reply = "";
+    turn.played = false;
+    turn.pending = null;
+    this.deadline(turn);
+    for (const message of this.wire.results(results, data)) this.send(message);
   }
   barge() {
     this.screen?.invalidate();

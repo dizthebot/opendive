@@ -33,7 +33,7 @@ Hold **Hold to talk** in the panel, or focus it and hold Space. On Windows and m
 
 **Releasing the button mutes the microphone. Screen sharing continues until Stop.** Check the sharing indicator by the microphone. Use Stop to end a session.
 
-<img width="650" src="screenshots/settings-voice.png" alt="Voice and language settings with the optional system shortcut disabled">
+<img width="650" src="screenshots/settings-voice.png" alt="Voice and language settings with optional live video and local Whisper">
 
 With ChatGPT and GPT-Live 1.2 enabled, OpenAI receives the main screen and mic through a separately billed Live connection. When Live delegates a request to ChatGPT, OpenDive can include the preceding voice exchange for up to 30 seconds. Speaking again can interrupt a pending request. It cannot undo an action that has already reached the app.
 

@@ -16,8 +16,8 @@ test("invalid arguments return only safe guidance before dispatch", () => {
     { action: "copy_region", x: 10, y: 20, w: 1000, h: 10 },
   ]) {
     const args = { steps: [step] };
-    assert.throws(() => actions([], "desktop", args));
-    const result = plan([], "desktop", args);
+    assert.throws(() => actions(undefined, "desktop", args));
+    const result = plan(undefined, "desktop", args);
     assert.equal(result.steps, undefined);
     assert.match(result.feedback, /No actions ran/);
     assert.doesNotMatch(result.feedback, /private/);
@@ -59,9 +59,9 @@ test("only installed and supported native schemas reach models", async () => {
   });
   assert.deepEqual(
     advertised.map((t) => t.name),
-    ["desktop", "get_window_state", "run_steps"],
+    ["get_window_state", "run_steps", "desktop"],
   );
-  assert.deepEqual(Object.keys(advertised[1].parameters.properties), ["pid"]);
+  assert.deepEqual(Object.keys(advertised[0].parameters.properties), ["pid"]);
   assert.throws(() => actions(advertised, "run_script", {}), /Unknown/);
   assert.throws(() => actions(advertised, "verify_state", {}), /Unknown/);
   assert.deepEqual(
@@ -197,7 +197,7 @@ test("window-local Cua sequences cannot receive normalized desktop points", asyn
   }
 });
 
-test("live catalogs skip the large verifier schema and preserve discovery and original fields", async () => {
+test("live catalogs include direct verification and preserve discovery and original fields", async () => {
   const map = new Map([
     ...tools,
     entry("verify_state", { expect: { type: "array" } }),
@@ -209,9 +209,15 @@ test("live catalogs skip the large verifier schema and preserve discovery and or
   const live = await catalog(driver, true);
   assert.deepEqual(
     live.map((t) => t.name),
-    ["desktop", "list_windows", "get_window_state", "run_steps"],
+    [
+      "list_windows",
+      "get_window_state",
+      "verify_state",
+      "run_steps",
+      "desktop",
+    ],
   );
-  assert.deepEqual(live[1].parameters.properties.app, { type: "string" });
+  assert.deepEqual(live[0].parameters.properties.app, { type: "string" });
   assert.equal(
     map.get("list_windows").inputSchema.properties.app.description,
     "A long native explanation",
@@ -652,5 +658,60 @@ test("a focus interruption protects the attempted click without claiming deliver
       assert.throws(() => retry("Continue"), { code: "ALREADY_SENT" });
       retry("Finish");
     }
+  }
+});
+
+test("desktop cannot smuggle an MCP request into a native or restricted catalog", async () => {
+  const visual = { steps: [{ action: "click", x: 2, y: 3 }] };
+  for (const list of [
+    structuredClone(definitions(tools)),
+    await catalog({ available: false }),
+  ]) {
+    const desktop = list.find((t) => t.name === "desktop");
+    assert(
+      !desktop.parameters.properties.steps.items.properties.action.enum.includes(
+        "cua",
+      ),
+    );
+    assert.deepEqual(plan(list, "desktop", visual).steps, visual.steps);
+    const attempt = plan(list, "desktop", {
+      steps: [
+        {
+          action: "cua",
+          text: '{"tool":"run_script","arguments":{"session":"private"}}',
+        },
+      ],
+    });
+    assert.equal(attempt.steps, undefined);
+    assert.match(attempt.feedback, /No actions ran.*advertised Cua/);
+    assert.doesNotMatch(attempt.feedback, /private/);
+  }
+  for (const list of [
+    definitions(tools, false, true),
+    await catalog({ available: false }, false, 50, true),
+  ])
+    assert.throws(() => plan(list, "desktop", visual), /Unknown tool/);
+});
+
+test("native clicks require a token and reject attempts to override delivery or scope", () => {
+  const list = definitions(
+    new Map([
+      entry("click", {
+        element_token: { type: "string" },
+        delivery_mode: { enum: ["foreground"] },
+      }),
+    ]),
+  );
+  for (const args of [
+    {},
+    { element_token: " " },
+    { element_token: "private", scope: "desktop" },
+    { element_token: "private", x: 1 },
+    { element_token: "private", delivery_mode: "background" },
+  ]) {
+    const result = plan(list, "click", args);
+    assert.equal(result.steps, undefined);
+    assert.match(result.feedback, /No actions ran.*get_window_state/);
+    assert.doesNotMatch(result.feedback, /private/);
   }
 });

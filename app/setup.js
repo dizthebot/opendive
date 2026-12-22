@@ -136,6 +136,12 @@ function displayModel(provider, id) {
     tr(names[provider]) + " · " + (id || tr("Automatic model"));
   $("identity").hidden = !$("settings").hidden;
 }
+function showReviewHint() {
+  $("reviewHint").textContent = tr(
+    reviewHints[$("reviewMode").value] || reviewHints.all,
+  );
+}
+$("reviewMode").onchange = showReviewHint;
 function buttons() {
   const next = first && page !== "Permissions";
   const access = prefs?.permissions;
@@ -216,6 +222,7 @@ function capabilities() {
   );
   if (tiers && tiers.some((t) => t.id === prefs.speed))
     $("speed").value = prefs.speed;
+  if (first && $("speed").value) $("setupOptions").open = true;
   if (selected() === "routerlive") {
     const scope = providerScope(selected(), modelId());
     if (scope !== memoryProvider) {
@@ -282,7 +289,7 @@ function refreshVoice() {
     ? ""
     : modelMode({
         provider: id,
-        live: !!prefs.liveModels[id],
+        live: !!live,
         whisper: usesWhisper(),
         voice: canSpeak(),
         mic: prefs.permissions?.mic,
@@ -575,6 +582,11 @@ async function loadProvider(login = false, detect = false, refresh = false) {
   $("api").hidden = !cred;
   $("plan").hidden = id !== "chatgpt";
   $("chatVoice").hidden = id !== "chatgpt";
+  // Keep enabled streaming and its billing/privacy notice visible at setup.
+  if (first) {
+    $("setupOptions").hidden = !!prefs.wayland && id !== "chatgpt";
+    if (videoSelected() || chatWhisper()) $("setupOptions").open = true;
+  }
   $("localPanel").hidden = !localProviders.includes(id) && !usesWhisper();
   localSpeech = false;
   $("notice").textContent = tr(descriptions[id]);
@@ -1001,6 +1013,12 @@ async function openSettings(
   attempted.clear();
   first = !prefs.onboarded;
   if (!first) settingsNav.attach();
+  else $("setupOptions").open = false;
+  $("driverHint").textContent = tr(
+    prefs.driverAvailable
+      ? "OpenDive uses Cua automatically. No extra setup is needed."
+      : "Cua is unavailable. Open Apps & tools to check the driver.",
+  );
   $("title").textContent = first
     ? tr("Welcome to OpenDive")
     : tr("OpenDive settings");
@@ -1057,6 +1075,7 @@ async function openSettings(
   $("slow").checked = prefs.slow;
   $("voiceApproval").checked = !!prefs.voiceApproval;
   $("reviewMode").value = prefs.reviewMode;
+  showReviewHint();
   $("autoListen").checked = prefs.autoListen;
   $("talkOptions").hidden = !prefs.talkAvailable;
   $("holdToTalk").checked = !!prefs.talkEnabled;
@@ -1149,13 +1168,15 @@ async function save(listen) {
     $("liveKey").value = "";
     applyLanguage(prefs);
     $("reviewMode").value = prefs.reviewMode;
+    showReviewHint();
     closeSettings();
     displayModel(id, prefs.models[id]);
     showApprovalReset(requestedReview, prefs.reviewMode);
     if (start) await beginVoice();
     else if (id === "chatgpt") dive.send("warm");
   } catch (e) {
-    tabs("Connection");
+    tabs(videoSelected() && !first ? "Voice" : "Connection");
+    if (first && videoSelected()) $("setupOptions").open = true;
     warning(tr(message(e)));
   } finally {
     buttons();

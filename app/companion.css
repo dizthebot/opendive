@@ -287,6 +287,15 @@ main.deck:has(#command:not([hidden], .folded)) {
   padding: 3px 7px;
   font-weight: 600;
 }
+#sessionPanel:has(#stepFeed:empty) .row,
+#stepFeed:empty {
+  display: none;
+}
+#sessionPanel:has(#stepFeed:empty) #deckFooter {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
+}
 #stepFeed {
   list-style: none;
   padding: 6px 11px;

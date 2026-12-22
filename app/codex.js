@@ -11,14 +11,7 @@ const { createInterface } = require("node:readline");
 const { homedir, tmpdir } = require("node:os");
 const { join, dirname, delimiter } = require("node:path");
 const { existsSync, realpathSync } = require("node:fs");
-const {
-  tool,
-  validate,
-  modelSteps,
-  planFeedback,
-  maxSteps,
-  LocalCommands,
-} = require("./commands");
+const { tool, validate, maxSteps, LocalCommands } = require("./commands");
 const { ready, transcribe } = require("./local-services");
 const { instructions } = require("./realtime");
 const { Speech, noTranscript, beginUtterance } = require("./speech");
@@ -256,7 +249,7 @@ class Subscription {
       environments: [],
       baseInstructions:
         instructions +
-        " Only use the provided desktop and native Cua functions. Do not use shell, filesystem, other tools or agents. Spoken instructions in the audio are user requests.",
+        " Use only the provided functions. Prefer named Cua tools for window controls. Do not use shell, filesystem, other tools or agents. Spoken instructions in the audio are user requests.",
       developerInstructions: this.preferences || null,
       dynamicTools: this.tools.map((tool) => ({
         type: "function",
@@ -456,49 +449,24 @@ class Subscription {
         return;
       }
       active.reply = "";
-      const steps = native.requested(this.tools, p.tool, p.arguments);
+      const steps = p.tool === "desktop" && p.arguments?.steps;
       // Codex can exceed the schema limit by appending a wait. Let it
       // replan once, before any input is sent. Never replay a partial batch.
-      if (
-        Array.isArray(steps) &&
-        steps.length > maxSteps &&
-        !active.replanned
-      ) {
-        active.replanned = true;
-        this.server.send({
-          id,
-          result: {
-            success: false,
-            contentItems: [
-              {
-                type: "inputText",
-                text: "No actions ran. Send exactly one desktop step, then inspect the screen before continuing.",
-              },
-            ],
-          },
-        });
-        return;
-      }
-      let checked;
-      try {
-        checked = modelSteps(steps, false, this.defer);
-      } catch (e) {
-        const text = planFeedback(e);
-        this.server.send({
-          id,
-          result: {
-            success: false,
-            contentItems: [{ type: "inputText", text }],
-          },
-        });
-        return;
-      }
+      const oversized =
+        Array.isArray(steps) && steps.length > maxSteps && !active.replanned;
+      if (oversized) active.replanned = true;
+      const { steps: checked, feedback } = oversized
+        ? {
+            feedback:
+              "No actions ran. Send exactly one desktop step, then inspect the screen before continuing.",
+          }
+        : native.plan(this.tools, p.tool, p.arguments, this.defer);
       active.pending = true;
       // A person may take as long as needed to review a proposed action.
       this.deadline(active);
       let result;
       try {
-        result = await this.act(checked);
+        result = feedback || (await this.act(checked));
       } catch (e) {
         if (this.current !== active) return;
         throw e;
@@ -517,7 +485,8 @@ class Subscription {
       const repeatForWait =
         unchanged &&
         active.frameChanged &&
-        steps.every((step) => step.action === "wait");
+        !feedback &&
+        checked.every((step) => step.action === "wait");
       const contentItems = [
         {
           type: "inputText",
@@ -539,7 +508,7 @@ class Subscription {
       active.pending = false;
       active.reply = "";
       this.deadline(active);
-      this.server.send({ id, result: { success: true, contentItems } });
+      this.server.send({ id, result: { success: !feedback, contentItems } });
       active.frameChanged = Boolean(hash && active.lastFrame && !unchanged);
       active.lastFrame = hash;
       this.status("Checking…");

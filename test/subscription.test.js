@@ -466,7 +466,7 @@ test("ChatGPT can correct an oversized batch once before any actions run", async
     },
   };
   await bot.receive(oversized);
-  assert.deepEqual(events, ["frame"]);
+  assert.deepEqual(events, ["frame", "frame"]);
   const { id, result } = bot.server.messages.at(-1);
   assert.equal(id, oversized.id);
   assert.equal(result.success, false);
@@ -476,7 +476,7 @@ test("ChatGPT can correct an oversized batch once before any actions run", async
     id: 2,
     params: { ...tool.params, arguments: { steps: moves } },
   });
-  assert.deepEqual(events, ["frame"]);
+  assert.deepEqual(events, ["frame", "frame", "frame"]);
   assert.match(
     bot.server.messages.at(-1).result.contentItems[0].text,
     /No actions ran.*exactly one desktop step/,
@@ -488,9 +488,9 @@ test("ChatGPT can correct an oversized batch once before any actions run", async
     id: 3,
     params: { ...tool.params, arguments: { steps: next } },
   });
-  assert.deepEqual(events, ["frame", next, "frame"]);
+  assert.deepEqual(events, ["frame", "frame", "frame", next, "frame"]);
   await assert.rejects(bot.receive({ ...oversized, id: 4 }), /Expected 1–8/);
-  assert.deepEqual(events, ["frame", next, "frame"]);
+  assert.deepEqual(events, ["frame", "frame", "frame", next, "frame"]);
 });
 test("local speech segmentation rejects short noises and sends a WAV after pause", () => {
   const clips = [];
@@ -604,7 +604,7 @@ test("ChatGPT waits for discovery before freezing tools in a thread", async () =
     bot.server.messages
       .find((m) => m.method === "thread/start")
       .p.dynamicTools.map((t) => t.name),
-    ["desktop", "list_windows"],
+    ["list_windows", "desktop"],
   );
   bot.close();
 });
@@ -643,7 +643,7 @@ test("ChatGPT can replace a rejected shortcut without replaying earlier steps", 
       },
     },
   });
-  assert.deepEqual(events, ["frame"]);
+  assert.deepEqual(events, ["frame", "frame"]);
   const { result } = bot.server.messages.at(-1);
   assert.equal(result.success, false);
   assert.match(result.contentItems[0].text, /Invalid press/);
@@ -652,7 +652,7 @@ test("ChatGPT can replace a rejected shortcut without replaying earlier steps", 
     id: 2,
     params: { ...tool.params, arguments: { steps: moves } },
   });
-  assert.deepEqual(events, ["frame", moves, "frame"]);
+  assert.deepEqual(events, ["frame", "frame", moves, "frame"]);
 });
 
 test("ChatGPT receives one full Whisper command and one fresh frame after a breath", async () => {

@@ -1194,7 +1194,7 @@ test("Gemini routes an advertised native call and returns its name and updated i
   ws.open();
   await flush();
   assert.equal(
-    ws.sent[0].setup.tools[0].functionDeclarations[1].name,
+    ws.sent[0].setup.tools[0].functionDeclarations[0].name,
     "list_windows",
   );
   ws.message({ setupComplete: {} });
@@ -1812,4 +1812,37 @@ test("OpenRouter Live adapts output modalities and error handling for GPT Realti
   assert.deepEqual(audio, [null, "AQID"]);
   assert.deepEqual(spoken.answers, ["Hi"]);
   assert.deepEqual(spoken.errors, []);
+});
+
+test("Gemini gets a fresh view and the original goal on a recoverable token error", async (t) => {
+  const { Journal } = require("../app/tasks");
+  const journal = new Journal();
+  const task = journal.start("gemini");
+  const frames = [blue, red];
+  const { bot, actions, errors } = setup(t, "gemini", {
+    frame: async () => frames.shift(),
+    nativeCatalog: [{ name: "click", parameters: { type: "object" } }],
+    defer: (steps) => journal.defer(steps),
+  });
+  const ready = bot.voiceReady(),
+    ws = bot.ws;
+  ws.open();
+  await flush();
+  ws.message({ setupComplete: {} });
+  await ready;
+  await bot.ask("Choose the next item");
+  ws.message({
+    toolCall: {
+      functionCalls: [{ id: "bad", name: "click", args: { scope: "private" } }],
+    },
+  });
+  await flush();
+  const result = ws.sent.at(-1).toolResponse.functionResponses[0];
+  assert.equal(result.parts[0].inlineData.data, "cmVk");
+  assert.equal(result.response.task, "Choose the next item");
+  assert.match(result.response.output, /get_window_state/);
+  assert.deepEqual(task.remaining, ["click"]);
+  assert.doesNotMatch(JSON.stringify([result, task]), /private/);
+  assert.deepEqual(actions, []);
+  assert.deepEqual(errors, []);
 });

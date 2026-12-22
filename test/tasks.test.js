@@ -518,10 +518,7 @@ test("interrupted plan keeps only operation names and retires each step separate
   assert.deepEqual(task.remaining, ["type", "press"]);
   journal.step({ action: "wait" }).state = "Waited";
   journal.checkpoint(task, 1, [{ action: "wait" }]);
-  assert.match(
-    nextStep(task.steps, task.remaining),
-    /Not executed.*type, press/,
-  );
+  assert.match(nextStep(task), /Not executed.*type, press/);
   assert.doesNotMatch(JSON.stringify(task), /private|enter/);
   journal.step(plan[1]).state = "Replanning";
   journal.checkpoint(task, 2, plan.slice(1));
