@@ -73,6 +73,138 @@ Whisper can start transcribing a short command during the pause at the end. If y
 
 [See my setup with Terra and rerun the scroll benchmark](fast-voice.md#run-the-test).
 
+### Optional CPU alternative: Parakeet TDT v3 (sherpa-onnx)
+
+Whisper remains the default local voice option. On computers without a dedicated GPU, you can optionally run a local OpenDive-compatible server using [`sherpa-onnx`](https://github.com/k2-fsa/sherpa-onnx) and NVIDIA's `parakeet-tdt-0.6b-v3-int8` model (25 European languages, including English, French and Portuguese). It uses the same `127.0.0.1:8178` endpoint expected by OpenDive (`OPENDIVE_WHISPER_PORT` overrides the client port).
+
+#### 1. Stock multilingual model
+
+Create a Python environment, install `sherpa-onnx` and `numpy`, and download the stock multilingual checkpoint from the official `sherpa-onnx` releases:
+
+```sh
+python -m venv .venv-sherpa
+# Linux/macOS: source .venv-sherpa/bin/activate
+# Windows:     .venv-sherpa\Scripts\activate
+pip install sherpa-onnx numpy
+
+curl -SL -O https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2
+tar xvf sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2
+```
+
+#### 2. Minimal local server (`parakeet-server.py`)
+
+This server binds strictly to `127.0.0.1` (default port `8178`), exposes `/health` and `/inference`, and leaves transcript logging **off by default** (set `PK_LOG_TRANSCRIPTS=1` only when debugging).
+
+```python
+import email
+import io
+import json
+import os
+import threading
+import time
+import wave
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import numpy as np
+import sherpa_onnx
+
+MODEL_DIR = Path(
+    os.environ.get("PK_MODEL_DIR", "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8")
+)
+PORT = int(os.environ.get("PORT", "8178"))
+THREADS = int(os.environ.get("PK_THREADS", "6"))
+LOG_TRANSCRIPTS = os.environ.get("PK_LOG_TRANSCRIPTS") == "1"
+
+recognizer = sherpa_onnx.OfflineRecognizer.from_transducer(
+    encoder=str(MODEL_DIR / "encoder.int8.onnx"),
+    decoder=str(MODEL_DIR / "decoder.int8.onnx"),
+    joiner=str(MODEL_DIR / "joiner.int8.onnx"),
+    tokens=str(MODEL_DIR / "tokens.txt"),
+    model_type="nemo_transducer",
+    num_threads=THREADS,
+    provider="cpu",
+)
+infer_lock = threading.Lock()
+
+
+def parse_audio(content_type: str, body: bytes) -> bytes | None:
+    raw = (
+        f"Content-Type: {content_type}\r\nMIME-Version: 1.0\r\n\r\n".encode("latin1")
+        + body
+    )
+    msg = email.message_from_bytes(raw)
+    if not msg.is_multipart():
+        return None
+    for part in msg.walk():
+        if part.get_param("name", header="Content-Disposition") == "file":
+            return part.get_payload(decode=True)
+    return None
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send_json(self, code: int, payload: dict) -> None:
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self) -> None:
+        if self.path.startswith("/health"):
+            self.send_json(200, {"status": "ok", "engine": "sherpa-onnx"})
+            return
+        self.send_json(404, {"error": "Not found"})
+
+    def do_POST(self) -> None:
+        if not self.path.startswith("/inference"):
+            self.send_json(404, {"error": "Not found"})
+            return
+        length = int(self.headers.get("Content-Length", "0"))
+        body = self.rfile.read(length)
+        audio_bytes = parse_audio(self.headers.get("Content-Type", ""), body)
+        if not audio_bytes:
+            self.send_json(400, {"error": "Missing audio file."})
+            return
+        started = time.perf_counter()
+        with wave.open(io.BytesIO(audio_bytes), "rb") as wf:
+            sr = wf.getframerate()
+            frames = wf.readframes(wf.getnframes())
+        audio = np.frombuffer(frames, dtype=np.int16).astype(np.float32) / 32768.0
+        with infer_lock:
+            stream = recognizer.create_stream()
+            stream.accept_waveform(sr, audio)
+            recognizer.decode_stream(stream)
+            text = stream.result.text.strip()
+        ms = round((time.perf_counter() - started) * 1000)
+        if LOG_TRANSCRIPTS:
+            print(f"[{ms}ms] {text}", flush=True)
+        self.send_json(200, {"text": text})
+
+    def log_message(self, format: str, *args) -> None:
+        return
+
+
+if __name__ == "__main__":
+    server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
+    print(f"Parakeet server ready at http://127.0.0.1:{PORT}", flush=True)
+    server.serve_forever()
+```
+
+#### 3. Connect from OpenDive
+
+1. Stop any running Whisper server using port `8178` (or set `PORT` and `OPENDIVE_WHISPER_PORT` to a matching custom port).
+2. Run `python parakeet-server.py`.
+3. In OpenDive, open **Settings → Connection**, select a provider that supports local Whisper transcription, click **Refresh** and wait for **Whisper ready**.
+
+Parakeet detects the spoken language internally and ignores OpenDive's **Language** selector. Measured with short commands after warm-up, the stock multilingual model ran in roughly **205 ms** median on Linux CPU (`sherpa-onnx 2.0.4`, synthetic voices) and **228–475 ms** on a Ryzen 5 5600G (`int8`, PT-BR clips). Your microphone, voice and CPU can change accuracy and speed.
+
+#### 4. Language-specific community fine-tunes (separate from the stock model)
+
+The stock multilingual `parakeet-tdt-0.6b-v3-int8` model can occasionally drift into English on short clips in some languages (for example, Portuguese). If that happens, you can try a language-specific community fine-tune converted for `sherpa-onnx` instead of the stock checkpoint.
+
+For **Brazilian Portuguese (PT-BR)**, one third-party Hugging Face example is [`joaorura/parakeet-tdt-0.6b-v3-ptBR-sherpa-onnx-int8`](https://huggingface.co/joaorura/parakeet-tdt-0.6b-v3-ptBR-sherpa-onnx-int8). It uses the same four files (`encoder.int8.onnx`, `decoder.int8.onnx`, `joiner.int8.onnx`, `tokens.txt`), so place them in a separate folder and point `PK_MODEL_DIR` to it before starting `parakeet-server.py`. Treat third-party checkpoints separately from the official `sherpa-onnx` release and verify their provenance and license before use.
+
 ## MiniCPM Live
 
 MiniCPM-o 4.5 takes both microphone audio and images. It works on its own, without Whisper, Ollama or a second language model. MiniCPM Live answers in text. Its replies can’t click or type. You can still type [built-in commands](../README.md#local-commands) yourself.
