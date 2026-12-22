@@ -101,7 +101,7 @@ async function run(win, t, provider, model, key) {
             "document.activeElement?.tagName === 'INPUT'",
           )),
       ),
-      nextStep(task.steps, task.remaining, false, task.recovered),
+      nextStep(task),
       task.steps.length && reminder(t.request),
     ]
       .filter(Boolean)

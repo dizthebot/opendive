@@ -42,17 +42,16 @@ test("refocusing, reading and unrelated edits cannot complete a blocked draft", 
     assert.equal(outcome(task).status, "Check result");
     assert.match(planNotice(task), /Focused field changed.*type/);
   }
-  assert.match(nextStep(task.steps, task.remaining), /Not executed.*type/);
+  assert.match(nextStep(task), /Not executed.*type/);
   record(journal, native("type_text", { text: type.text }), "Sent");
   assert.equal(task.remaining, undefined);
   assert.equal(outcome(task).accepted, false);
-  assert.match(outcome(task).uncertain, /updated view/);
+  assert.match(outcome(task).uncertain, /target changed/);
   record(journal, native("get_window_state"), "Sent");
+  assert.equal(outcome(task).accepted, false);
+  record(journal, native("verify_state"), "Verified");
   assert.equal(outcome(task).accepted, true);
-  assert.match(
-    nextStep(task.steps, task.remaining, false, task.recovered),
-    /every part of the original request/,
-  );
+  assert.match(nextStep(task), /every part of the original request/);
   assert.doesNotMatch(
     JSON.stringify(journal),
     /private draft|search|"x":|"y":/,
@@ -97,7 +96,7 @@ test("repeated rejected plans stay redacted and consume repeated actions one at 
   const task = j.start("custom");
   for (let i = 0; i < 3; i++) {
     const proposal = plan(
-      [],
+      undefined,
       "desktop",
       { steps: [click, type, press, press] },
       (steps) => j.defer(steps),
@@ -230,7 +229,7 @@ test("invalid coordinates leave a redacted action pending until a corrected call
   const j = new Journal();
   const task = j.start("vercel");
   const invalid = { action: "scroll", x: 200, y: 1200, dy: 250 };
-  const proposal = plan([], "desktop", { steps: [invalid] }, (steps) => {
+  const proposal = plan(undefined, "desktop", { steps: [invalid] }, (steps) => {
     assert.deepEqual(steps, [{ action: "scroll" }]);
     j.defer(steps);
   });
@@ -242,4 +241,42 @@ test("invalid coordinates leave a redacted action pending until a corrected call
   assert.equal(outcome(task).accepted, false);
   j.observation()();
   assert.equal(outcome(task).accepted, true);
+});
+
+test("a recovered target with no known suffix still needs a check across Continue", () => {
+  const j = new Journal();
+  const task = j.start("chatgpt");
+  record(j, click, "Replanning");
+  record(j, { action: "wait" }, "Waited");
+  record(j, native("verify_state"), "Verified");
+  record(j, native("click", { element_token: "private" }), "Sent", {
+    observedChange: true,
+  });
+  j.observation()?.();
+  record(j, native("get_window_state"), "Sent");
+  assert.equal(task.remaining, undefined);
+  assert.equal(outcome(task).status, "Check result");
+  assert.match(nextStep(task), /verify_state/);
+  const previous = checkpoint(
+    task,
+    "Set the project to Ready",
+    "chatgpt",
+    null,
+    new Recovery(),
+    j.pending,
+  );
+  assert.match(prompt(previous), /verify_state/);
+  assert.doesNotMatch(prompt(previous), /private/);
+  j.end("Check result");
+  const resumed = j.start("chatgpt", false, previous.pending);
+  assert.equal(outcome(resumed).accepted, false);
+  record(j, native("verify_state"), "Unconfirmed");
+  record(j, { action: "wait" }, "Waited");
+  assert.equal(outcome(resumed).accepted, false);
+  record(j, batch({ tool: "click", args: { name: "Ready" } }), "Verified", {
+    sequence: { checked: true, total: 1, sent: 1 },
+  });
+  assert.equal(outcome(resumed).accepted, true);
+  assert.equal(outcome(task).accepted, false);
+  assert.equal(outcome(j.start("chatgpt")).accepted, true);
 });

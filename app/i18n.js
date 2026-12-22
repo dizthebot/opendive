@@ -237,6 +237,11 @@ const korean = {
   Model: "모델",
   "Custom model ID": "사용자 지정 모델 ID",
   "Processing speed": "처리 속도",
+  "More options": "추가 옵션",
+  "OpenDive uses Cua automatically. No extra setup is needed.":
+    "OpenDive는 Cua를 자동으로 사용합니다. 추가 설정이 필요하지 않습니다.",
+  "Cua is unavailable. Open Apps & tools to check the driver.":
+    "Cua를 사용할 수 없습니다. 앱 및 도구에서 드라이버를 확인하세요.",
   "Faster tiers use more of your ChatGPT allowance. They also shorten the pause for direct voice input to ChatGPT.":
     "빠른 처리 모드는 ChatGPT 사용량을 더 소모합니다. ChatGPT에 직접 말할 때 명령이 끝났다고 판단하기까지 기다리는 시간도 짧아집니다.",
   "Check access on this device. These tests keep the screen and microphone samples on your computer.":
@@ -259,14 +264,22 @@ const korean = {
   "Ask for consequential actions": "중요한 작업만 확인",
   "Voice approval": "음성 승인",
   "Ask for advanced actions": "고급 작업 확인",
-  "Ask for advanced actions keeps the previous Never ask behavior. Select Never ask to also allow native tools, app launches, websites and workflows without review. Tool results may be shared with your model.":
-    "고급 작업 확인은 이전 설정을 유지합니다. 묻지 않음을 선택하면 도구, 앱 실행, 웹사이트, 워크플로도 승인 없이 실행됩니다. 결과가 모델에 공유될 수 있습니다.",
+  "Review sensitive actions such as clicks, typing and native Cua requests before they run.":
+    "클릭, 텍스트 입력, 기본 Cua 요청 등 민감한 작업은 실행 전에 검토합니다.",
+  "OpenDive uses control names and the kind of input to decide when to ask. It can miss risks. Native tools still require review.":
+    "컨트롤 이름과 입력 유형에 따라 확인합니다. 위험을 놓칠 수 있습니다. 기본 도구는 계속 승인이 필요합니다.",
+  "Review clicks and drags. The model can type, use keyboard shortcuts, record your screen and replace your clipboard without asking. Native tools still require review.":
+    "클릭과 드래그는 검토합니다. 모델이 승인 없이 텍스트를 입력하고 단축키를 사용하며 화면을 녹화하고 클립보드 내용을 덮어쓸 수 있습니다. 기본 도구는 승인이 필요합니다.",
+  "The model can click, type, use keyboard shortcuts, record your screen and replace your clipboard without asking. Review native tools, app launches, websites, workflows and numbered selections.":
+    "모델이 승인 없이 클릭하고 텍스트를 입력하고 단축키를 사용하며 화면을 녹화하고 클립보드 내용을 덮어쓸 수 있습니다. 기본 도구, 앱 실행, 웹사이트, 워크플로 및 번호 선택은 검토합니다.",
+  "The model can click, type, use keyboard shortcuts, record your screen and replace your clipboard without asking. This also allows numbered selections, native tools, app launches, websites and workflows without review.":
+    "모델이 승인 없이 클릭하고 텍스트를 입력하고 단축키를 사용하며 화면을 녹화하고 클립보드 내용을 덮어쓸 수 있습니다. 번호 선택, 기본 도구, 앱 실행, 웹사이트 및 워크플로도 검토 없이 허용합니다.",
+  "Tool results may be shared with your model. External MCP clients still need approval.":
+    "도구 결과가 모델과 공유될 수 있습니다. 외부 MCP 클라이언트는 계속 승인이 필요합니다.",
   "Use local Whisper during voice sessions to confirm routine actions. Sensitive requests still need a button or shortcut.":
     "음성 세션에서 로컬 Whisper로 일반 작업을 승인합니다. 민감한 작업은 버튼이나 단축키가 필요합니다.",
   "Ask for clicks only": "클릭만 확인",
   "Never ask": "묻지 않음",
-  "“Ask for clicks only” and “Never ask” let the model type, use keyboard shortcuts, record your screen and replace your clipboard without asking. “Never ask” also allows clicks and numbered selections. External MCP clients still need approval.":
-    "‘클릭만 확인’과 ‘묻지 않음’을 선택하면 모델이 승인 없이 텍스트를 입력하고, 단축키를 사용하고, 화면을 녹화하고, 클립보드 내용을 덮어쓸 수 있습니다. ‘묻지 않음’에서는 클릭도 허용됩니다. 번호로 선택할 때도 묻지 않습니다. 외부 MCP 요청에는 승인이 필요합니다.",
   "While working, OpenDive moves to the tray. Use the shortcut to bring it back, or choose Stop from the tray.":
     "작업 중에는 OpenDive가 트레이로 이동합니다. 단축키로 다시 열거나 트레이에서 ‘중지’를 선택하세요.",
   "Local commands & shortcuts": "로컬 명령 및 단축키",
@@ -674,6 +687,11 @@ const simplifiedChinese = {
   Model: "模型",
   "Custom model ID": "自定义模型 ID",
   "Processing speed": "处理速度",
+  "More options": "更多选项",
+  "OpenDive uses Cua automatically. No extra setup is needed.":
+    "OpenDive 自动使用 Cua。无需额外设置。",
+  "Cua is unavailable. Open Apps & tools to check the driver.":
+    "Cua 不可用。请打开“应用和工具”检查驱动程序。",
   "Faster tiers use more of your ChatGPT allowance. They also shorten the pause for direct voice input to ChatGPT.":
     "速度越快，消耗的 ChatGPT 额度越多。直接向 ChatGPT 输入语音时，等待时间也会缩短。",
   "Check access on this device. These tests keep the screen and microphone samples on your computer.":
@@ -695,14 +713,22 @@ const simplifiedChinese = {
   "Ask for consequential actions": "仅重要操作前询问",
   "Voice approval": "语音确认",
   "Ask for advanced actions": "询问高级操作",
-  "Ask for advanced actions keeps the previous Never ask behavior. Select Never ask to also allow native tools, app launches, websites and workflows without review. Tool results may be shared with your model.":
-    "询问高级操作会保留原来的设置。选择从不询问后，工具、应用启动、网站和工作流也会自动执行。结果可能会发送给模型。",
+  "Review sensitive actions such as clicks, typing and native Cua requests before they run.":
+    "在执行点击、输入和原生 Cua 请求等敏感操作前进行确认。",
+  "OpenDive uses control names and the kind of input to decide when to ask. It can miss risks. Native tools still require review.":
+    "OpenDive 根据控件名称和输入类型决定何时询问，可能遗漏风险。原生工具仍需确认。",
+  "Review clicks and drags. The model can type, use keyboard shortcuts, record your screen and replace your clipboard without asking. Native tools still require review.":
+    "点击和拖动需确认。模型无需询问即可输入、使用快捷键、录制屏幕和覆盖剪贴板。原生工具仍需确认。",
+  "The model can click, type, use keyboard shortcuts, record your screen and replace your clipboard without asking. Review native tools, app launches, websites, workflows and numbered selections.":
+    "模型无需询问即可点击、输入、使用快捷键、录制屏幕和覆盖剪贴板。原生工具、应用启动、网站、工作流和编号选择需确认。",
+  "The model can click, type, use keyboard shortcuts, record your screen and replace your clipboard without asking. This also allows numbered selections, native tools, app launches, websites and workflows without review.":
+    "模型无需询问即可点击、输入、使用快捷键、录制屏幕和覆盖剪贴板。编号选择、原生工具、应用启动、网站和工作流也无需确认。",
+  "Tool results may be shared with your model. External MCP clients still need approval.":
+    "工具结果可能会分享给模型。外部 MCP 客户端仍需批准。",
   "Use local Whisper during voice sessions to confirm routine actions. Sensitive requests still need a button or shortcut.":
     "在语音会话中用本地 Whisper 确认常规操作。敏感操作仍需按按钮或快捷键。",
   "Ask for clicks only": "仅点击前询问",
   "Never ask": "从不询问",
-  "“Ask for clicks only” and “Never ask” let the model type, use keyboard shortcuts, record your screen and replace your clipboard without asking. “Never ask” also allows clicks and numbered selections. External MCP clients still need approval.":
-    "选择“仅点击前询问”或“从不询问”后，模型可以直接输入文字、使用键盘快捷键、录制屏幕和覆盖剪贴板内容。“从不询问”还允许直接点击。按编号选择也无需确认。外部 MCP 客户端仍需批准。",
   "While working, OpenDive moves to the tray. Use the shortcut to bring it back, or choose Stop from the tray.":
     "执行任务时，OpenDive 会移到系统托盘。按快捷键可再次显示，或在托盘中选择“停止”。",
   "Local commands & shortcuts": "本地指令与快捷键",
@@ -1205,6 +1231,11 @@ const traditionalChinese = {
   Model: "模型",
   "Custom model ID": "自訂模型 ID",
   "Processing speed": "處理速度",
+  "More options": "更多選項",
+  "OpenDive uses Cua automatically. No extra setup is needed.":
+    "OpenDive 會自動使用 Cua。無需額外設定。",
+  "Cua is unavailable. Open Apps & tools to check the driver.":
+    "Cua 無法使用。請開啟「應用程式與工具」檢查驅動程式。",
   "Faster tiers use more of your ChatGPT allowance. They also shorten the pause for direct voice input to ChatGPT.":
     "速度越快，消耗的 ChatGPT 額度越多。直接向 ChatGPT 輸入語音時，等待時間也會縮短。",
   "Check access on this device. These tests keep the screen and microphone samples on your computer.":
@@ -1227,14 +1258,22 @@ const traditionalChinese = {
   "Ask for consequential actions": "僅重要操作前詢問",
   "Voice approval": "語音確認",
   "Ask for advanced actions": "詢問進階操作",
-  "Ask for advanced actions keeps the previous Never ask behavior. Select Never ask to also allow native tools, app launches, websites and workflows without review. Tool results may be shared with your model.":
-    "詢問進階操作會保留原有設定。選擇從不詢問後，工具、啟動應用程式、網站和工作流程也會自動執行。結果可能會傳送給模型。",
+  "Review sensitive actions such as clicks, typing and native Cua requests before they run.":
+    "在執行點按、輸入和原生 Cua 請求等敏感操作前進行確認。",
+  "OpenDive uses control names and the kind of input to decide when to ask. It can miss risks. Native tools still require review.":
+    "OpenDive 根據控制項名稱和輸入類型決定何時詢問，可能遺漏風險。原生工具仍需確認。",
+  "Review clicks and drags. The model can type, use keyboard shortcuts, record your screen and replace your clipboard without asking. Native tools still require review.":
+    "點按和拖曳需確認。模型無需詢問即可輸入、使用快速鍵、錄製螢幕和覆寫剪貼簿。原生工具仍需確認。",
+  "The model can click, type, use keyboard shortcuts, record your screen and replace your clipboard without asking. Review native tools, app launches, websites, workflows and numbered selections.":
+    "模型無需詢問即可點按、輸入、使用快速鍵、錄製螢幕和覆寫剪貼簿。原生工具、啟動應用程式、網站、工作流程和編號選擇需確認。",
+  "The model can click, type, use keyboard shortcuts, record your screen and replace your clipboard without asking. This also allows numbered selections, native tools, app launches, websites and workflows without review.":
+    "模型無需詢問即可點按、輸入、使用快速鍵、錄製螢幕和覆寫剪貼簿。編號選擇、原生工具、啟動應用程式、網站和工作流程也無需確認。",
+  "Tool results may be shared with your model. External MCP clients still need approval.":
+    "工具結果可能會分享給模型。外部 MCP 用戶端仍需核准。",
   "Use local Whisper during voice sessions to confirm routine actions. Sensitive requests still need a button or shortcut.":
     "在語音工作階段中用本機 Whisper 確認一般操作。敏感操作仍需按按鈕或快速鍵。",
   "Ask for clicks only": "僅點擊前詢問",
   "Never ask": "從不詢問",
-  "“Ask for clicks only” and “Never ask” let the model type, use keyboard shortcuts, record your screen and replace your clipboard without asking. “Never ask” also allows clicks and numbered selections. External MCP clients still need approval.":
-    "選擇「僅點擊前詢問」或「從不詢問」後，模型可以直接輸入文字、使用鍵盤快速鍵、錄製螢幕和覆寫剪貼簿內容。「從不詢問」還允許直接點擊。以編號選取也無需確認。外部 MCP 用戶端仍需批准。",
   "While working, OpenDive moves to the tray. Use the shortcut to bring it back, or choose Stop from the tray.":
     "執行任務時，OpenDive 會移至系統匣。按快速鍵可再次顯示，或在系統匣選擇「停止」。",
   "Local commands & shortcuts": "本機指令與快速鍵",

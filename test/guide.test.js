@@ -38,7 +38,7 @@ test("Guide strips native tools and blocks all non-overlay commands even when a 
   const allowed = ["label", "box", "line"];
   const original =
     tool.parameters.properties.steps.items.properties.action.enum;
-  assert.ok(original.includes("cua"));
+  assert.ok(!original.includes("cua"));
   for (const provider of [
     "gemini",
     "routerlive",
@@ -64,6 +64,7 @@ test("Guide strips native tools and blocks all non-overlay commands even when a 
     assert.match(agent.preferences, /Guide mode/);
     for (const action of [
       ...original,
+      "cua",
       "browser_click",
       "launch_app",
       "set_value",

@@ -397,7 +397,7 @@ test("an early gateway answer after a focus click keeps the draft pending and ou
       defer: (steps) => journal.defer(steps),
       observe: () => {
         journal.observation()?.();
-        return nextStep(task.steps, task.remaining, false, task.recovered);
+        return nextStep(task);
       },
       act: async (steps) => {
         const start = task.steps.length;
@@ -418,6 +418,47 @@ test("an early gateway answer after a focus click keeps the draft pending and ou
   assert.match(hints[1], /Not executed.*click, type/);
   assert.match(hints[2], /Not executed in the previous plan: type\./);
   assert.doesNotMatch(hints[2], /private draft/);
+  assert.equal(result.status, "Check result");
+  assert.deepEqual(bot.history, []);
+});
+
+test("a gateway ending after selecting a moved target cannot put an unverified Done into history", async () => {
+  const { Journal } = require("../app/tasks");
+  const { turnOutcome } = require("../app/turn-result");
+  const { nextStep } = require("../app/workspace");
+  const j = new Journal();
+  const task = j.start("vercel");
+  const click = { action: "click", x: 100, y: 100 };
+  const responses = [
+    tool([click], "moved"),
+    tool([{ action: "wait" }], "wait"),
+    tool([{ ...click, y: 320 }], "select"),
+    reply({ content: "Done" }),
+  ];
+  const states = ["Replanning", "Waited", "Sent"];
+  let result;
+  const bot = client(async () => responses.shift(), {
+    observe: () => {
+      j.observation()?.();
+      return nextStep(task);
+    },
+    act: async (steps) => {
+      const start = task.steps.length;
+      const entry = j.step(steps[0]);
+      entry.state = states.shift();
+      if (entry.state === "Sent") entry.observedChange = true;
+      j.checkpoint(task, start, steps);
+    },
+    done: () => {
+      result = turnOutcome(task, false);
+      return result.accepted;
+    },
+  });
+  await bot.ask(
+    "Select Release, set it to Ready and read the confirmation code",
+  );
+  assert.equal(responses.length, 0);
+  assert.equal(task.remaining, undefined);
   assert.equal(result.status, "Check result");
   assert.deepEqual(bot.history, []);
 });

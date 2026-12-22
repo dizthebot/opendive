@@ -56,7 +56,7 @@ function checkpoint(task, goal, provider, scope, recovery, pending) {
     scope,
     recovery,
     pending,
-    evidence: nextStep(task.steps, task.remaining),
+    evidence: nextStep(task),
   };
 }
 function prompt(previous) {

@@ -384,7 +384,7 @@ test("a late catalog applies at the next inference, not to the tool call already
   await new Promise((resolve) => setTimeout(resolve, 10));
   await client.ask("Check the screen");
   assert.deepEqual(errors, []);
-  assert.deepEqual(seen, [["desktop"], ["desktop", "list_windows"]]);
+  assert.deepEqual(seen, [["desktop"], ["list_windows", "desktop"]]);
 });
 
 for (const provider of [

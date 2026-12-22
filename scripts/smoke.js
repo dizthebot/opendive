@@ -346,10 +346,14 @@ app
     assert(
       await run(`(() => {
         const select = $("reviewMode");
-        const [risk, hint] = select.getAttribute("aria-describedby").split(" ").map(id => document.getElementById(id));
-        return risk.offsetHeight > 0 && select.querySelector('option[value="matters"]') && !$("voiceApproval").checked && select.offsetWidth > 0 && hint.offsetHeight > 0 &&
+        const [hint, risk] = select.getAttribute("aria-describedby").split(" ").map(id => document.getElementById(id));
+        const warnings=Array.from(select.options, option=>{
+          select.value=option.value;select.onchange();return hint.textContent;
+        });
+        select.value="all";select.onchange();
+        return new Set(warnings).size===5 && warnings.slice(2).every(t=>t.includes("clipboard")) && risk.offsetHeight > 0 && select.querySelector('option[value="matters"]') && !$("voiceApproval").checked && select.offsetWidth > 0 && hint.offsetHeight > 0 &&
           select.closest("label").getBoundingClientRect().right <= innerWidth &&
-          hint.textContent.includes("clipboard");
+          hint.textContent.includes("sensitive actions") && risk.textContent.includes("MCP");
       })()`),
     );
     const { screen } = require("electron");
@@ -620,6 +624,11 @@ app
     await check(
       '!$("chatVoice").hidden && !$("localVoice").checked && canSpeak()',
     );
+    await check(
+      '!$("setupOptions").open && $("setupOptions").contains($("chatVoice")) && $("modelList").clientWidth > 0',
+    );
+    await run('$("setupOptions").querySelector("summary").click()');
+    await check('$("setupOptions").open && $("localVoice").clientWidth > 0');
     assert(
       await run(
         '$("modelList").options.length === 6 && !$("moreModels").hidden',
@@ -1322,6 +1331,13 @@ app
       await run('$("tabVoice").click()');
       await check(
         '$("language").clientWidth>0 && $("tabVoice").getAttribute("aria-pressed")==="true"',
+      );
+      await check(
+        '$("paneVoice").contains($("chatVoice")) && $("connectionPage").contains($("speedOptions")) && $("setupOptions").hidden',
+      );
+      await run('$("tabOptions").click()');
+      await check(
+        '$("driverHint").clientWidth > 0 && $("optionsPage").contains($("studio"))',
       );
       await run('$("tabSafety").click()');
       await check(

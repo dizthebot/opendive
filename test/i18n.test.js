@@ -84,27 +84,21 @@ test("OpenRouter OpenAI Realtime privacy notices are localized", () => {
 });
 
 test("the action approval warning covers the risks in every UI language", () => {
-  const html = require("node:fs").readFileSync(
-    require.resolve("../app/bar.html"),
-    "utf8",
-  );
-  const warning = html
-    .match(/<p id="reviewHint">([^<]+)<\/p>/)[1]
-    .trim()
-    .replace(/\s+/g, " ");
+  const { reviewHints } = require("../app/model-mode");
   for (const [locale, risks] of [
-    [
-      "en",
-      /type.*keyboard shortcuts.*record your screen.*clipboard.*numbered selections/,
-    ],
-    ["ko", /텍스트.*단축키.*녹화.*클립보드.*번호/],
-    ["zh-Hans", /输入.*快捷键.*录制.*剪贴板.*编号/],
-    ["zh-Hant", /輸入.*快速鍵.*錄製.*剪貼簿.*編號/],
+    ["en", /type.*keyboard shortcuts.*record your screen.*clipboard/],
+    ["ko", /텍스트.*단축키.*녹화.*클립보드/],
+    ["zh-Hans", /输入.*快捷键.*录制.*剪贴板/],
+    ["zh-Hant", /輸入.*快速鍵.*錄製.*剪貼簿/],
   ]) {
-    const text = translate(locale, warning);
-    assert.match(text, risks, locale);
-    assert(text.includes(translate(locale, "Ask for clicks only")), locale);
-    assert(text.includes(translate(locale, "Never ask")), locale);
+    for (const [mode, warning] of Object.entries(reviewHints)) {
+      const text = translate(locale, warning);
+      if (locale !== "en") assert.notEqual(text, warning);
+      if (["clicks", "never", "automatic"].includes(mode))
+        assert.match(text, risks, locale);
+      if (["never", "automatic"].includes(mode))
+        assert.match(text, /numbered selections|번호|编号|編號/);
+    }
   }
 });
 

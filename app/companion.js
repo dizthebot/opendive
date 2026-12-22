@@ -224,12 +224,6 @@ const companion = (() => {
           task.status === "Verified",
         );
       }
-    if (!list.children.length)
-      line(
-        t("No tasks yet", "Aucune tâche"),
-        t("This session", "Cette session"),
-        "",
-      );
   }
   function render(snapshot) {
     generation++;

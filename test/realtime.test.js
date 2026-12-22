@@ -482,7 +482,7 @@ test("slow tools preserve setup ordering, cancellation and live catalog updates"
       assert.equal(ws.sent.at(-1).type, "session.update");
       assert.deepEqual(
         ws.sent.at(-1).session.tools.map((t) => t.name),
-        ["desktop", "list_windows"],
+        ["list_windows", "desktop"],
       );
       client.close();
     }

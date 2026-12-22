@@ -1,6 +1,6 @@
 // Adapt the installed MCP catalog to providers' function declarations.
 // Cua owns the action schemas, selectors, preconditions and execution.
-const { tool, modelSteps, planFeedback } = require("./commands");
+const { tool, validate, modelSteps, planFeedback } = require("./commands");
 const tokenTools = [
   "click",
   "right_click",
@@ -99,17 +99,13 @@ function editGuidance(tools) {
 }
 function definitions(tools, live = false, bound = false, autoBrowser = false) {
   if (bound === "browser") return require("./browser").definitions(tools, live);
-  const result = bound ? [] : [tool];
+  const result = [];
   if (autoBrowser && !bound)
     result.push(...require("./browser").definitions(tools, live, true));
   for (const [name, [description, keys]] of Object.entries(direct)) {
     if (autoBrowser && Object.hasOwn(require("./browser").fields, name))
       continue;
     if (bound && !require("./workspace").actions.includes(name)) continue;
-    // Live sessions already support postconditions on run_steps. Keep
-    // verify_state discoverable through desktop without its large nested
-    // schema on every turn. Preserve all validation on the driver side.
-    if (live && name === "verify_state") continue;
     const schema = tools?.get(name)?.inputSchema;
     if (!schema?.properties) continue;
     const token = tokenTools.includes(name);
@@ -226,6 +222,7 @@ function definitions(tools, live = false, bound = false, autoBrowser = false) {
       },
     });
   }
+  if (!bound) result.push(tool);
   return result;
 }
 function catalog(
@@ -235,7 +232,7 @@ function catalog(
   bound = false,
   autoBrowser = false,
 ) {
-  if (!cua.available) return;
+  if (!cua.available) return Promise.resolve(bound ? [] : [tool]);
   // A cold or unavailable driver shouldn't hold up the voice connection.
   // The desktop tool still connects on demand.
   let latest;
@@ -258,19 +255,38 @@ function catalog(
   );
   return Object.assign(initial, { ready, current: () => latest ?? initial });
 }
+// An explicit catalog (including an empty scoped catalog) is authoritative.
+// Guide and local-only callers can have a different desktop declaration.
 const supports = (tools, name) =>
-  name === tool.name || !!tools?.some((t) => t.name === name);
-function requested(tools, name, args) {
+  tools ? tools.some((t) => t.name === name) : name === tool.name;
+
+function actions(tools, name, args, defer, single = false) {
   if (!supports(tools, name)) throw Error("Unknown tool");
-  if (name === tool.name) return args?.steps;
+  if (name === tool.name) return modelSteps(args?.steps, single, defer);
+  // Named calls skip desktop planning, alias rewriting and batch splitting.
+  // Keep the existing internal envelope for the review, scope and replay
+  // checks. Only modelTool can send it to the driver's MCP connection.
   if (!args || typeof args !== "object" || Array.isArray(args))
-    throw Error("Invalid Cua arguments");
-  return [
+    throw Object.assign(Error("Invalid Cua arguments"), {
+      code: "NAMED_TOOL_REQUIRED",
+    });
+  if (
+    tokenTools.includes(name) &&
+    (typeof args.element_token !== "string" ||
+      !args.element_token.trim() ||
+      Object.keys(args).some((k) => !tokenFields.includes(k)))
+  ) {
+    // Record only the known operation. Never retain a rejected token,
+    // a scope override or any private fields from an invalid call.
+    if (!single)
+      defer?.([{ action: "cua", text: JSON.stringify({ tool: name }) }]);
+    throw Object.assign(Error("Expected a fresh element token"), {
+      code: "NATIVE_TOKEN_REQUIRED",
+    });
+  }
+  return validate([
     { action: "cua", text: JSON.stringify({ tool: name, arguments: args }) },
-  ];
-}
-function actions(tools, name, args, defer) {
-  return modelSteps(requested(tools, name, args), false, defer);
+  ]);
 }
 function plan(tools, name, args, defer) {
   try {
@@ -287,6 +303,5 @@ module.exports = {
   catalog,
   definitions,
   supports,
-  requested,
   actions,
 };

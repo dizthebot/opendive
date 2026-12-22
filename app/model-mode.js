@@ -57,7 +57,7 @@ function modelMode({
         ? "Local action plans"
         : !known
           ? "Tool support unverified"
-          : "Cua tools";
+          : "Direct Cua tools";
   const output = !replies
     ? "Speech off"
     : streamed && !readOnly
@@ -67,5 +67,16 @@ function modelMode({
         : "System voice";
   return [input, screen, actions, output].join(" · ");
 }
+const reviewHints = {
+  all: "Review sensitive actions such as clicks, typing and native Cua requests before they run.",
+  matters:
+    "OpenDive uses control names and the kind of input to decide when to ask. It can miss risks. Native tools still require review.",
+  clicks:
+    "Review clicks and drags. The model can type, use keyboard shortcuts, record your screen and replace your clipboard without asking. Native tools still require review.",
+  never:
+    "The model can click, type, use keyboard shortcuts, record your screen and replace your clipboard without asking. Review native tools, app launches, websites, workflows and numbered selections.",
+  automatic:
+    "The model can click, type, use keyboard shortcuts, record your screen and replace your clipboard without asking. This also allows numbered selections, native tools, app launches, websites and workflows without review.",
+};
 if (typeof module !== "undefined")
-  module.exports = { modelMode, providerScope };
+  module.exports = { modelMode, providerScope, reviewHints };

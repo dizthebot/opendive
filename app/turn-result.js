@@ -24,6 +24,8 @@ function reminder(goal) {
 function uncertainResult(task) {
   if (task?.uncertainInput)
     return "A previously blocked input may have been sent. Inspect the result without repeating it.";
+  if (task?.needsVerification)
+    return "The target changed. Check the requested result before continuing. Avoid repeating any action already sent.";
   if (task?.awaitingReview)
     return "Input sent after replanning. Check the updated view before concluding.";
   const last = task?.steps?.findLast(

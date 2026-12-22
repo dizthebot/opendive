@@ -1087,7 +1087,8 @@ test("a model wait hands off to a fresh screen before any queued input", async (
 
 test("Never ask discards changed targets for observation without renewing a dialog", async () => {
   const { guideFor } = require("../app/cua-actions");
-  assert.match(guideFor("never"), /prefer standard desktop steps/);
+  assert.match(guideFor("never"), /Native Cua tools require separate approval/);
+  assert.doesNotMatch(guideFor("all", false), /run_steps|verify_state|Cua/);
   assert.match(
     guideFor("all"),
     /Prefer native Cua tools in the visible foreground/,

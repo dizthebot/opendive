@@ -74,6 +74,7 @@ function operations(step) {
 
 class PendingPlan {
   #items = [];
+  #needsVerification = false;
   #key;
   #intent({ action, text }) {
     if (
@@ -97,6 +98,8 @@ class PendingPlan {
     return { action };
   }
   publish(task) {
+    if (this.#needsVerification) task.needsVerification = true;
+    else delete task.needsVerification;
     if (this.#items.length) {
       task.remaining = this.#items.map((item) => item.action);
       task.remainingReason = this.#items[0].reason;
@@ -112,11 +115,19 @@ class PendingPlan {
       const duplicate = entry?.state === "Duplicate skipped";
       if (duplicate) task.uncertainInput = true;
       if (
-        (entry?.state === "Sent" &&
-          ["get_window_state", "get_browser_state"].includes(entry.action)) ||
-        (entry?.state === "Verified" && entry.action === "verify_state")
+        entry?.state === "Sent" &&
+        ["get_window_state", "get_browser_state"].includes(entry.action)
       )
         delete task.awaitingReview;
+      // A new frame establishes what the model can see. Only a successful
+      // driver check after dispatch establishes the requested condition.
+      if (
+        entry?.state === "Verified" &&
+        (entry.action === "verify_state" || entry.sequence?.checked)
+      ) {
+        this.#needsVerification = false;
+        delete task.awaitingReview;
+      }
       const refused =
         !entry ||
         ["Skipped", "Replanning", "App not found"].includes(entry.state);
@@ -135,6 +146,7 @@ class PendingPlan {
         ) {
           deferred.push({
             ...item,
+            replanned: entry?.state === "Replanning",
             reason: refused ? entry?.reason || entry?.state : undefined,
           });
         } else if (
@@ -147,14 +159,18 @@ class PendingPlan {
               (!other.id || other.id === item.id),
           );
           if (match < 0) continue;
-          this.#items.splice(match, 1);
+          const [original] = this.#items.splice(match, 1);
+          // A target changed before dispatch. The replacement input can
+          // reach an intermediate screen even with no known unsent suffix.
+          if (original.replanned && entry.state === "Sent")
+            this.#needsVerification = true;
           task.recovered = true;
           if (entry.state === "Unconfirmed") task.uncertainInput = true;
           else if (entry.state === "Sent") task.awaitingReview = true;
         }
       }
     }
-    if (!deferred.length && !task.remaining) return;
+    if (!deferred.length) return this.publish(task);
     // Replanning the same refused input does not add another obligation.
     // Preserve multiplicity within a plan and consume one match per dispatch.
     const prior = this.#items.slice();
@@ -165,6 +181,7 @@ class PendingPlan {
       if (match < 0) this.#items.push(item);
       else {
         const [existing] = prior.splice(match, 1);
+        existing.replanned ||= item.replanned;
         if (item.reason) existing.reason = item.reason;
       }
     }

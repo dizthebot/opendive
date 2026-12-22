@@ -72,13 +72,16 @@ const settingsNav = (() => {
     const row = (id) => $(id).closest("label");
     move(
       "Voice",
-      $("replyOptions"),
       $("language").closest(".languagePicker"),
       $("languageHint"),
       $("languageExamples"),
+      $("chatVoice"),
+      $("replyOptions"),
       $("talkOptions"),
       $("voiceOptions"),
     );
+    $("notice").before($("speedOptions"));
+    $("setupOptions").hidden = true;
     move(
       "Memory",
       $("appNotes"),
@@ -90,16 +93,16 @@ const settingsNav = (() => {
     move("History", $("activity"));
     move(
       "Safety",
-      $("controlOptions"),
       row("reviewMode"),
-      $("riskHint"),
       $("reviewHint"),
+      $("riskHint"),
+      $("controlOptions"),
       row("voiceApproval"),
       $("voiceApprovalHint"),
     );
+    move("Options", document.querySelector(".driverCard"));
     move(
       "Cursor",
-      document.querySelector(".driverCard"),
       row("showCursor"),
       $("cursorOptions"),
       row("pointerMode"),
