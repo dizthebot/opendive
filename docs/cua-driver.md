@@ -6,7 +6,7 @@ OpenDive includes [Cua Driver 0.82.1](https://github.com/trycua/cua/releases/tag
 
 1. Choose **Skip for now** or stop any live voice session.
 2. Type `open Firefox` if installed, or try `open browser`. On Windows the latter uses your HTTPS default. French commands such as `ouvre Firefox` also work.
-3. If an app name is ambiguous, **Settings → Cursor → Apps & tools → Applications** lets you find it manually. The overview checks the driver connection and loads no installed app list.
+3. If an app name is ambiguous, **Settings → Workspace → Apps & tools → Applications** lets you find it manually. The overview checks the driver connection and loads no installed app list.
 4. Type `scroll down` with the pointer over a long page. Use **Stop** in the bar or tray to interrupt an action. Completed actions stay in effect.
 
 ## Websites and installed apps
@@ -26,7 +26,10 @@ flowchart TD
     bar[OpenDive command bar] --> local[Recognized local command]
     bar --> model[Model request]
     local --> checks[OpenDive checks and approvals]
-    model --> checks
+    model --> native[Named Cua functions for known controls]
+    model --> visual[Visual actions and shortcuts]
+    native --> checks
+    visual --> checks
     checks --> driver[Cua Driver]
     driver --> mac[macOS]
     driver --> windows[Windows]
@@ -59,6 +62,8 @@ If two tool requests overlap, OpenDive can tell the model which call it skipped 
 When the model stops with skipped actions or an uncertain result, check the last change. If **Continue** appears, select it within two minutes to let the same provider inspect the current view and work on the remaining goal. The button requires a known request, such as a typed command or an available transcript. It cannot recover an audio-only request without a transcript.
 
 **Continue** preserves a record of the inputs still missing. For example, clicking back into a field leaves a skipped edit pending. Typing the draft still leaves a skipped Enter key pending. The app asks the model to inspect the result after it sends a recovered input. History shows action names without the draft or keystrokes.
+
+When a target changes and a replacement input is only marked **Sent**, a new screenshot or a window read can show an intermediate step. OpenDive keeps **Check result** available across **Continue** until a Cua verification or a sequence with successful checks provides evidence. Each check covers only the conditions the model chose. If the app does not expose a verifiable state, inspect the result yourself.
 
 The app discards queued steps and keeps its duplicate checks. The model may still misjudge the result. Check messages, submissions and payments before continuing. Dismiss, Stop, changing windows in the scope picker or starting another task clears the option. A denied approval cannot be resumed this way.
 
@@ -114,7 +119,7 @@ Models with function calling can request native window management, menu actions,
 
 Under **Settings → Cursor**, use **Show agent cursor**, **Cursor theme** and **Slower agent cursor**. Choose **OpenDive · Sunset** or **Cua · Original**. Cua renders the pointer where the session supports it. On Windows, Cua draws an orange ring around the target so the system arrow remains visible. Agent moves use Cua’s window overlay. The configured idle timeout is four seconds. The driver decides which actions animate the cursor. Desktop clicks and drags still share the system pointer. An action can still move your pointer or bring an app forward.
 
-**Speak replies** plays the audio returned by Gemini Live, OpenRouter Live or the OpenAI Realtime API. It is on by default. Change it in **Settings → Voice & language**. The optional GPT-Live connection streams its own audio. A previous explicit off setting is preserved. Choose a voice below the model for direct Gemini Live or OpenAI Realtime. OpenRouter Live chooses its own default voice. Built-in commands stay silent. Other connections read final answers with an installed voice. You can opt into an API reader under **Reply engine**. This sends reply text to the selected service. Use headphones to limit microphone echo. Stop interrupts playback. Provider audio charges may apply. See [Gemini Live](https://ai.google.dev/gemini-api/docs/live-guide) and [OpenAI Realtime conversations](https://developers.openai.com/api/docs/guides/realtime-conversations).
+**Speak replies** plays the audio returned by Gemini Live, OpenRouter Live or the OpenAI Realtime API. It is on by default. Change it in **Settings → Voice & language**. The optional GPT-Live connection streams its own audio. A previous explicit off setting is preserved. Choose a voice in **Voice & language** for direct Gemini Live or OpenAI Realtime. OpenRouter Live chooses its own default voice. Built-in commands stay silent. Other connections read final answers with an installed voice. You can opt into an API reader under **Reply engine**. This sends reply text to the selected service. Use headphones to limit microphone echo. Stop interrupts playback. Provider audio charges may apply. See [Gemini Live](https://ai.google.dev/gemini-api/docs/live-guide) and [OpenAI Realtime conversations](https://developers.openai.com/api/docs/guides/realtime-conversations).
 
 **Show reply captions** in **Settings → General** is on by default. A short, click-through preview follows the command bar. It shows up to four lines of the assistant’s reply, with a small dot while text is arriving. Read the full answer in the bar. The caption disappears 6.5 seconds after the final answer or after 20 seconds without a streaming update. **Stop** clears it immediately. Captions stay out of the way of approval prompts and numbered controls. Turn them off before sharing a screen if the text is private. This setting is independent of **Speak replies**.
 
@@ -122,7 +127,7 @@ Under **Settings → Cursor**, use **Show agent cursor**, **Cursor theme** and *
 
 In **Apps & tools → Advanced tools**, the list comes from the running driver's MCP catalog. Select a tool to inspect its schema. Try `check_permissions` with `{}` and review the request before running it. Results in this window stay separate from the model conversation. Tools can change files and applications. Avoid commands you do not understand.
 
-The model can discover tools and request an individual call. OpenDive asks for approval before execution and can return text from the result to the provider. Scripts, raw executable launches, configuration changes and some other operations are reserved for manual use. A model can request an installed app by display name. OS permission checks still apply to every route.
+The model receives a limited set of named functions for the current workspace. OpenDive applies your approval settings and can return text from the result to the provider. Scripts, raw executable launches, configuration changes and some other operations are reserved for manual use. A model can request an installed app by display name. OS permission checks still apply to every route.
 
 ## Action checks and timing
 
@@ -134,7 +139,7 @@ Activity shows time to first dispatch, individual step durations including revie
 
 ## Native sequences
 
-When the installed driver advertises them, supported model connections can call `list_windows`, `get_window_state`, `verify_state` and `run_steps` directly. Gemini Live connections load the standalone `verify_state` schema on demand through the desktop function to keep the live catalog small. Other tools remain discoverable through the desktop function. The desktop function also handles normalized coordinates and local shortcuts.
+When the installed driver advertises them, supported model connections can call `list_windows`, `get_window_state`, `verify_state` and `run_steps` directly. Gemini Live receives the same verification function. OpenDive prefers these named functions for identified controls. The `desktop` function handles visual actions, normalized coordinates, app shortcuts and annotations. It rejects embedded MCP requests. Local vision models retain their one-step visual format. A selected window or tab has its own restricted tool list.
 
 At startup, OpenDive reads the installed driver's tools before cursor initialization finishes. ChatGPT and Gemini receive declarations at setup. Realtime can receive a late catalog through a session update. Chat Completions uses the latest catalog at each new request. No input runs before session initialization finishes.
 

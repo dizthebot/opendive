@@ -7,9 +7,9 @@ In standard mode, **Cua Driver is the only engine OpenDive uses to launch applic
 ## How does a command reach an app?
 
 - **Built-in command.** Type `scroll down` over a document. OpenDive recognizes the phrase locally and asks Cua Driver to scroll. No model is needed.
-- **Model request.** Ask a vision model to click a named button. OpenDive checks the proposed target and applies your approval settings. Cua Driver sends the click if the checks pass.
+- **Model request.** Ask a vision model to click a named button. Compatible models can inspect the window and call Cua tools directly. OpenDive selects the available tools automatically. OpenDive checks the proposed target and applies your approval settings. Cua Driver sends the click if the checks pass.
 
-OpenDive handles voice, screen capture, labels, folder shortcuts and approvals. For example, `label Hello` tests the overlay. To test Cua Driver, use `open Firefox` if Firefox is installed. **Settings → Cursor → Apps & tools** shows the driver connection. The app list and tool console are optional.
+OpenDive handles voice, screen capture, labels, folder shortcuts and approvals. For example, `label Hello` tests the overlay. To test Cua Driver, use `open Firefox` if Firefox is installed. **Settings → Workspace → Apps & tools** shows the driver connection. The app list and tool console are optional.
 
 If the driver cannot perform an action, OpenDive reports the problem. It does not retry through a second input engine. The [experimental niri and Sway mode](../linux/) is a separate, local-only mode that uses `wlrctl` for scrolling.
 
@@ -18,6 +18,8 @@ If the driver cannot perform an action, OpenDive reports the problem. It does no
 For predictable steps in one window, a model can request a native Cua sequence. Review the full list before allowing it. A failed check stops the sequence. Earlier clicks may already have taken effect. OpenDive asks for an updated screen before continuing.
 
 In **Settings → Safety & privacy**, keep the default review mode for sensitive work. **Ask for consequential actions** reduces prompts using control names and the kind of input. It can miss risks. With **Voice approval** enabled, local Whisper can recognize a short answer to some prompts during a voice session. Native sequences still require a button or shortcut.
+
+If a target moves, the model may need to inspect the screen again. Selecting a project can reveal another button that still needs a click. If OpenDive shows **Check result**, inspect the app before using **Continue**. The first click may already have worked.
 
 ## How do I open a web app?
 
