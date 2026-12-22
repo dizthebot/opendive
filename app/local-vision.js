@@ -154,14 +154,15 @@ class LocalVision {
   async ask(text, audio, pending, revision) {
     if (this.closed) return;
     this.round?.abort();
-    const round = (this.round = pending?.controller ?? new AbortController());
+    if (!audio) this.speech.reset();
+    const round = (this.round = new AbortController());
     const { signal } = round;
     try {
       if (audio) {
         this.arm();
         this.status("Transcribing locally…");
-        text = await this.speech.transcript(audio, signal, pending);
-        if (signal.aborted) return;
+        text = await this.speech.transcript(audio, pending);
+        if (signal.aborted || text === null) return;
         if (!text) return noTranscript(this);
         this.partial?.(text);
         if (revision) text = revision(text);

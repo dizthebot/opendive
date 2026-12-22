@@ -650,3 +650,29 @@ test("ChatGPT can replace a rejected shortcut without replaying earlier steps", 
   });
   assert.deepEqual(events, ["frame", moves, "frame"]);
 });
+
+test("ChatGPT receives one full Whisper command and one fresh frame after a breath", async () => {
+  const first = Promise.withResolvers();
+  const { bot, events, push, signals } = withWhisper((n) =>
+    n === 1 ? first.promise : "for Friday.",
+  );
+  await bot.voiceReady();
+  push(10, true);
+  push(16);
+  await tick();
+  push(10, true);
+  push(13);
+  await tick();
+  assert.equal(signals.length, 2);
+  assert.deepEqual(events, []);
+  first.resolve("Draft a reply.");
+  await tick();
+  assert.deepEqual(events, ["frame"]);
+  const turns = bot.server.messages.filter((m) => m.method === "turn/start");
+  assert.equal(turns.length, 1);
+  assert.deepEqual(turns[0].p.input, [
+    { type: "image", url: "sample" },
+    { type: "text", text: "Draft a reply for Friday", text_elements: [] },
+  ]);
+  bot.close();
+});

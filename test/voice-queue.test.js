@@ -53,30 +53,48 @@ function responseOf(text) {
   );
 }
 
-test("VoiceQueue coalesces consecutive segments and enforces maxSegments", async () => {
+test("VoiceQueue preserves the spoken order when the last segment finishes first", async () => {
   const queue = new VoiceQueue(2);
   const first = deferred();
   const second = deferred();
-  const turn1 = new AbortController();
-  const turn2 = new AbortController();
-
-  assert.equal(queue.canCoalesce(), false);
-  queue.enqueue(() => first.promise);
-  assert.equal(queue.canCoalesce(), true);
-  const draining1 = queue.drain(turn1.signal);
-
-  // Simulate user continuing to speak before segment 1 finishes transcribing.
-  turn1.abort();
+  assert.equal(queue.resume(), false);
+  const draining1 = queue.collect(() => first.promise);
+  assert.equal(queue.resume(), true);
   assert.equal(await draining1, null);
-
-  queue.enqueue(() => second.promise);
-  assert.equal(queue.canCoalesce(), false);
-  const draining2 = queue.drain(turn2.signal);
-
-  first.resolve("Open the browser");
+  const draining2 = queue.collect(() => second.promise);
+  assert.equal(queue.full, true);
   second.resolve("and click Save");
+  first.resolve("Open the browser");
   assert.equal(await draining2, "Open the browser and click Save");
-  assert.equal(queue.canCoalesce(), false);
+  assert.equal(queue.resume(), false);
+});
+
+test("an empty or missing part cannot turn the rest into a standalone action", async () => {
+  for (const pair of [
+    ["", "scroll down"],
+    ["send the message", "  "],
+  ]) {
+    const queue = new VoiceQueue();
+    const previous = queue.collect(() => pair[0]);
+    assert(queue.resume());
+    assert.equal(await queue.collect(() => pair[1]), "");
+    assert.equal(await previous, null);
+    assert.equal(await queue.collect(() => "next"), "next");
+  }
+});
+
+test("a failed transcription aborts the other clip and leaves the next request independent", async () => {
+  const queue = new VoiceQueue();
+  const first = deferred();
+  const previous = queue.collect(() => first.promise);
+  assert(queue.resume());
+  const pending = new AbortController();
+  const latest = queue.collect(() => new Promise(() => {}), pending);
+  first.reject(Error("Whisper failed"));
+  await assert.rejects(latest, /Whisper failed/);
+  assert.equal(await previous, null);
+  assert(pending.signal.aborted);
+  assert.equal(await queue.collect(() => "new request"), "new request");
 });
 
 test("ChatCompletions pipelines two voice segments into one model prompt", async () => {
@@ -102,7 +120,7 @@ test("ChatCompletions pipelines two voice segments into one model prompt", async
   await new Promise(setImmediate);
 
   // User resumes speaking while segment 1 is still transcribing.
-  assert.equal(client.continueUtterance(), true);
+  assert.equal(client.speech.queue.resume(), true);
   assert.equal(cancelled.length, 0);
   assert.equal(signals[0].aborted, false);
 
@@ -117,37 +135,42 @@ test("ChatCompletions pipelines two voice segments into one model prompt", async
   assert.deepEqual(answers, ["Done"]);
 });
 
-test("interrupt and close abort all queued voice segments and never call the model", async () => {
-  const signals = [];
-  let modelCalls = 0;
-
-  const { client } = makeClient(
-    (_wav, signal) => {
-      signals.push(signal);
-      return new Promise((_, reject) =>
-        signal.addEventListener("abort", () => reject(signal.reason)),
-      );
-    },
+for (const cancel of ["interrupt", "close"]) {
+  test(
+    cancel + " aborts all queued voice segments and never calls the model",
     async () => {
-      modelCalls++;
-      return responseOf("Should not run");
+      const signals = [];
+      let modelCalls = 0;
+
+      const { client } = makeClient(
+        (_wav, signal) => {
+          signals.push(signal);
+          return new Promise((_, reject) =>
+            signal.addEventListener("abort", () => reject(signal.reason)),
+          );
+        },
+        async () => {
+          modelCalls++;
+          return responseOf("Should not run");
+        },
+      );
+
+      const p1 = client.ask(null, "data:audio/wav;base64,AA==");
+      await new Promise(setImmediate);
+      assert.equal(client.speech.queue.resume(), true);
+      const p2 = client.ask(null, "data:audio/wav;base64,AQ==");
+      await new Promise(setImmediate);
+
+      client[cancel]();
+      await Promise.all([p1, p2]);
+
+      assert.equal(signals.length, 2);
+      assert.equal(signals[0].aborted, true);
+      assert.equal(signals[1].aborted, true);
+      assert.equal(modelCalls, 0);
     },
   );
-
-  const p1 = client.ask(null, "data:audio/wav;base64,AA==");
-  await new Promise(setImmediate);
-  assert.equal(client.continueUtterance(), true);
-  const p2 = client.ask(null, "data:audio/wav;base64,AQ==");
-  await new Promise(setImmediate);
-
-  client.interrupt();
-  await Promise.all([p1, p2]);
-
-  assert.equal(signals.length, 2);
-  assert.equal(signals[0].aborted, true);
-  assert.equal(signals[1].aborted, true);
-  assert.equal(modelCalls, 0);
-});
+}
 
 test("does not coalesce after transcription has already dispatched to the model", async () => {
   const modelDeferred = deferred();
@@ -164,8 +187,8 @@ test("does not coalesce after transcription has already dispatched to the model"
   );
 
   const p1 = client.ask(null, "data:audio/wav;base64,AA==");
-  await new Promise((r) => setTimeout(r, 20));
-  assert.equal(client.continueUtterance(), false);
+  await new Promise(setImmediate);
+  assert.equal(client.speech.queue.resume(), false);
 
   const p2 = client.ask(null, "data:audio/wav;base64,AQ==");
   modelDeferred.resolve(responseOf("First done"));

@@ -8,7 +8,6 @@ const {
 const native = require("./driver-tools");
 const { conversation, remember } = require("./conversation");
 const { Speech, noTranscript, beginUtterance } = require("./speech");
-const { VoiceQueue } = require("./voice-queue");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
 const { tool, validate, LocalCommands } = require("./commands");
@@ -80,12 +79,6 @@ class ChatCompletions {
       this.prepare,
       this.rate,
     );
-    this.voiceQueue = new VoiceQueue();
-  }
-  continueUtterance() {
-    if (!this.voiceQueue.canCoalesce()) return false;
-    this.turn?.abort();
-    return true;
   }
   audio(data) {
     if (!this.closed) this.speech.push(data);
@@ -93,7 +86,7 @@ class ChatCompletions {
   async ask(text, audio, pending, revision) {
     if (this.closed) return;
     this.turn?.abort();
-    if (!audio) this.voiceQueue.clear();
+    if (!audio && this.speech.recognize) this.speech.reset();
     const { label } = this.constructor;
     const endpoint = this.constructor.endpoint ?? this.endpoint;
     const turn = new AbortController();
@@ -102,11 +95,7 @@ class ChatCompletions {
       if (audio && this.speech.recognize) {
         this.arm();
         this.status("Transcribing locally…");
-        this.voiceQueue.enqueue(
-          (signal) => this.speech.transcript(audio, signal, pending),
-          pending?.controller,
-        );
-        text = await this.voiceQueue.drain(turn.signal);
+        text = await this.speech.transcript(audio, pending);
         if (turn.signal.aborted || text === null) return;
         if (!text) return noTranscript(this);
         this.partial?.(text);
@@ -289,14 +278,12 @@ class ChatCompletions {
   }
   interrupt() {
     this.turn?.abort();
-    this.voiceQueue.clear();
     this.speech.reset();
     this.cancel();
   }
   close() {
     this.closed = true;
     this.turn?.abort();
-    this.voiceQueue.clear();
     this.speech.reset();
     this.history = [];
   }

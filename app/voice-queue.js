@@ -1,61 +1,56 @@
+// One queue per local microphone. Retire the previous waiter on speech onset,
+// but keep its Whisper request running until the full sentence is ready.
 class VoiceQueue {
   constructor(maxSegments = 4) {
     this.maxSegments = maxSegments;
     this.segments = [];
-    this.transcribing = false;
   }
 
-  canCoalesce() {
-    return this.transcribing && this.segments.length < this.maxSegments;
+  get full() {
+    return this.segments.length >= this.maxSegments;
   }
 
-  enqueue(run, pendingController) {
-    const controller = new AbortController();
-    if (pendingController) {
-      controller.signal.addEventListener(
-        "abort",
-        () => pendingController.abort(controller.signal.reason),
-        { once: true },
-      );
+  resume() {
+    if (!this.waiter) return false;
+    this.waiter.resolve(null);
+    this.waiter = null;
+    return true;
+  }
+
+  // null means superseded. An empty string asks the speaker to repeat the
+  // whole request. An omitted segment could have contained a negation.
+  async collect(run, controller = new AbortController()) {
+    if (this.waiter) this.clear(); // New request without a continuation.
+    if (this.full) {
+      this.clear();
+      controller.abort();
+      return "";
     }
-    this.transcribing = true;
-    const promise = Promise.resolve().then(() => run(controller.signal));
-    // Avoid unhandled rejection while a segment completes in the background.
-    promise.catch(() => {});
+    const waiter = (this.waiter = Promise.withResolvers());
+    const promise = Promise.resolve().then(() => {
+      controller.signal.throwIfAborted();
+      return run(controller.signal);
+    });
     this.segments.push({ promise, controller });
-    return controller;
-  }
-
-  async drain(signal) {
-    if (signal?.aborted) return null;
-    const items = this.segments;
-    const onAbort = signal
-      ? new Promise((resolve) =>
-          signal.addEventListener("abort", () => resolve(null), { once: true }),
-        )
-      : null;
-    const work = Promise.all(items.map((item) => item.promise));
+    const work = Promise.all(this.segments.map((item) => item.promise));
     try {
-      const texts = onAbort ? await Promise.race([work, onAbort]) : await work;
-      if (texts === null || signal?.aborted) return null;
+      const texts = await Promise.race([work, waiter.promise]);
+      if (this.waiter !== waiter) return null;
+      this.waiter = null;
       this.segments = [];
-      this.transcribing = false;
-      return texts
-        .map((t) => (typeof t === "string" ? t.trim() : ""))
-        .filter(Boolean)
-        .join(" ")
-        .trim();
+      if (texts.some((t) => typeof t !== "string" || !t.trim())) return "";
+      return texts.map((t) => t.trim()).join(" ");
     } catch (error) {
-      if (signal?.aborted) return null;
+      if (this.waiter !== waiter) return null;
       this.clear();
       throw error;
     }
   }
 
   clear() {
+    this.resume();
     const items = this.segments;
     this.segments = [];
-    this.transcribing = false;
     for (const item of items) item.controller.abort();
   }
 }
