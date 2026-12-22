@@ -1,8 +1,31 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { actions, definitions, catalog } = require("../app/driver-tools");
+const { actions, definitions, catalog, plan } = require("../app/driver-tools");
 const { modelTool, windowTool } = require("../app/cua-actions");
 const { Cua } = require("../app/cua");
+test("invalid arguments return only safe guidance before dispatch", () => {
+  const { planFeedback } = require("../app/commands");
+  for (const step of [
+    { action: "type" },
+    { action: "cua", text: "private" },
+    { action: "launch", text: "private.exe" },
+    { action: "visit", text: "https://private.local/" },
+    { action: "click", x: 10, y: -1 },
+    { action: "scroll", x: 20, y: 30, dy: 3100 },
+    { action: "drag", x: 10, y: 20 },
+    { action: "copy_region", x: 10, y: 20, w: 1000, h: 10 },
+  ]) {
+    const args = { steps: [step] };
+    assert.throws(() => actions([], "desktop", args));
+    const result = plan([], "desktop", args);
+    assert.equal(result.steps, undefined);
+    assert.match(result.feedback, /No actions ran/);
+    assert.doesNotMatch(result.feedback, /private/);
+  }
+  assert.throws(() => plan([], "unknown", {}), /Unknown/);
+  assert.throws(() => planFeedback(Error("transport")), /transport/);
+});
+
 const entry = (name, properties = {}) => [
   name,
   { name, inputSchema: { properties } },

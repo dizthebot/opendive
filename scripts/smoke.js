@@ -1143,10 +1143,49 @@ app
       await run('document.querySelector("[data-mode=drive]").click()');
       await check("!workScope && !simulating && !guiding");
     }
+    // Cover both layouts and the native bounds. A textarea-only assertion
+    // misses the response panel opening for an intermediate speech status.
+    const checkTranscript = async () => {
+      const measure = async () => {
+        await run(
+          "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
+        );
+        return {
+          bounds: bar.getBounds(),
+          controls: await run(
+            '["prompt","stop","micToggle"].map(id=>{const r=$(id).getBoundingClientRect();return [r.x,r.y,r.width,r.height]})',
+          ),
+        };
+      };
+      await run(
+        'voice=true;audioReady=true;busy=true;status("Listening…");refresh()',
+      );
+      await measure();
+      const initial = await measure();
+      for (const phase of [
+        'status("Transcribing locally…");preview("Ouvre")',
+        'preview("Ouvre le document ".repeat(80))',
+        'status("Thinking…");preview("Ouvre le document\\nmaintenant")',
+        'preview("");status("Listening…")',
+      ]) {
+        await run(phase);
+        assert.deepEqual(await measure(), initial);
+      }
+      await run('status("First",false,true)');
+      await measure();
+      const reply = await measure();
+      await run('status("First sentence. ".repeat(200),false,true)');
+      assert.deepEqual(await measure(), reply);
+      assert(await run('$("answer").scrollHeight > $("answer").clientHeight'));
+      await run('voice=false;audioReady=false;busy=false;status("");refresh()');
+      await measure();
+    };
+    await checkTranscript();
     await run('status("Ready");companion.paint()');
     assert(await run('$("insertReply").hidden'));
     await run('status("");$("layoutSwitch").click()');
     await check("innerWidth === 472 && innerHeight <= 86");
+    await checkTranscript();
     assert.equal(bar.getBounds().width, 472);
     await check(
       '["#sun","#prompt","#identity","#go"].every(selector=>{ const r=document.querySelector(selector).getBoundingClientRect();return r.left>=8 && r.right<=innerWidth-8 && r.bottom<=innerHeight-8 && r.top>=8 })',

@@ -1,0 +1,25 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("../assets/dm-sans.woff2") format("woff2");
+  font-weight: 100 1000;
+  font-display: swap;
+}
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: light dark;
+  --field: light-dark(#fff, #302531);
+  --edge: light-dark(#e2d5ce, #584555);
+  --tint: light-dark(#ffede0, #472b31);
+  --ink: light-dark(#301d2a, #fff8f1);
+  --muted: light-dark(#745e67, #ccb8c6);
+  --line: light-dark(#52233921, #ffffff21);
+  --surface: light-dark(#fffcf8, #211923);
+  --accent: light-dark(#ad351e, #ffad81);
+  --inset: light-dark(#fff, #17131b);
+  --tray: light-dark(#f3ece7, #1b151e);
+  --companion-background:
+    linear-gradient(120deg, light-dark(#ffede257, #ff91480a), transparent 40%),
+    var(--surface);
+}

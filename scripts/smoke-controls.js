@@ -1,6 +1,12 @@
 // Exercise the isolated approval surface without reading the desktop, sending
 // input to a real app, or contacting a model.
-const { BrowserWindow, ipcMain, nativeImage, screen } = require("electron");
+const {
+  BrowserWindow,
+  ipcMain,
+  nativeImage,
+  nativeTheme,
+  screen,
+} = require("electron");
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
 const { setTimeout: wait } = require("node:timers/promises");
@@ -69,6 +75,44 @@ async function checkClick(step) {
   );
 }
 
+async function checkTheme(bar, panel) {
+  const saved = nativeTheme.themeSource;
+  const surface = (win, selector) =>
+    win.webContents.executeJavaScript(
+      `getComputedStyle(document.querySelector("${selector}")).backgroundColor`,
+    );
+  try {
+    for (const [mode, expected] of [
+      ["light", "rgb(255, 252, 248)"],
+      ["dark", "rgb(33, 25, 35)"],
+    ]) {
+      nativeTheme.themeSource = mode;
+      for (let i = 0; i < 80; i++) {
+        if (
+          (await surface(bar, "main")) === expected &&
+          (await surface(panel, "body")) === expected
+        )
+          break;
+        await wait(25);
+      }
+      assert.equal(await surface(bar, "main"), expected);
+      assert.equal(await surface(panel, "body"), expected);
+      assert(
+        await panel.webContents.executeJavaScript(`(() => {
+          const preview = document.getElementById("preview").getBoundingClientRect();
+          return preview.height > 0 && ["allow", "cancel"].every(id => {
+            const r = document.getElementById(id).getBoundingClientRect();
+            return r.top >= preview.bottom && r.bottom <= innerHeight &&
+              r.left >= 0 && r.right <= innerWidth;
+          });
+        })()`),
+      );
+    }
+  } finally {
+    nativeTheme.themeSource = saved;
+  }
+}
+
 module.exports = async function checkControls(bar) {
   const step = { action: "click", x: 500, y: 500 };
   await checkClick(step);
@@ -131,6 +175,7 @@ module.exports = async function checkControls(bar) {
       }
       assert(panel.isVisible());
       assert.deepEqual(visibility, [true]);
+      if (!allow) await checkTheme(bar, panel);
       if (allow) {
         const area = selected.workArea;
         assert(

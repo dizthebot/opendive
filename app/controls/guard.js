@@ -364,6 +364,11 @@ class Guard {
     const { signal } = this;
     const { keyboard } = proposal;
     const verify = async () => {
+      if (proposal.screenOnly) {
+        await check();
+        signal.throwIfAborted();
+        return;
+      }
       const area = await this.keyboardArea(keyboard, check, signal);
       signal.throwIfAborted();
       if (
@@ -382,7 +387,7 @@ class Guard {
         signal.throwIfAborted();
         await check();
         area = await verify();
-        current = await this.read();
+        current = await this.read(true);
         signal.throwIfAborted();
         if (!current) stale("Paused · No screen image. Check screen sharing.");
         if (this.patchMatches(frame, current, step, area)) {
@@ -395,6 +400,8 @@ class Guard {
     };
     const fresh = await compare(proposal.frame);
     if (!fresh) return;
+    if (proposal.screenOnly)
+      shifted("Paused · The target changed on screen.", "pixels");
     if (proposal.reobserve)
       shifted("Paused · The field changed before input.", "field");
     this.diagnostic("field-preview-renewed");
@@ -537,6 +544,10 @@ class Guard {
     // Validate the focused control immediately before dispatch, after the
     // driver has connected. A blinking video outside this field is irrelevant.
     if (keyboard) return { keyboard, frame, area, reobserve };
+    // Without a native field identity compare the entire original screen.
+    // Wait for the driver before checking, just like field-bound input.
+    if (checkAtDispatch && ["type", "press"].includes(step.action))
+      return { frame, screenOnly: true };
     // Cua does not move the pointer before dispatch. Production checks the
     // approved target once, immediately before sending input.
     if ((preflight || checkAtDispatch) && (click || step.action === "drag")) {

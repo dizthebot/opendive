@@ -136,6 +136,78 @@ test("Subscription guards malformed delta, completed item, and missing turn payl
   bot.close();
 });
 
+test("ChatGPT can correct a rejected proposal in the same turn without replaying input", async (t) => {
+  const { Subscription } = require("../app/codex");
+  const sent = [],
+    inputs = [],
+    done = [];
+  class Mock {
+    account() {
+      return true;
+    }
+    async request(method) {
+      if (method === "model/list")
+        return { data: [{ model: "mock", inputModalities: ["image"] }] };
+      if (method === "thread/start") return { thread: { id: "t1" } };
+      if (method === "turn/start") return { turn: { id: "turn1" } };
+    }
+    send(message) {
+      sent.push(message);
+    }
+    close() {}
+  }
+  const bot = new Subscription(
+    null,
+    {
+      arm() {},
+      cancel() {},
+      status() {},
+      preferences: "",
+      frame: async () => "data:image/jpeg;base64,AA==",
+      act: async (steps) => {
+        inputs.push(...steps);
+        return "Sent. Inspect the result.";
+      },
+      done: (s) => done.push(s),
+      error: assert.fail,
+    },
+    Mock,
+  );
+  t.after(() => bot.close());
+  await bot.ask("Open the site and click the search field.");
+  const turn = { threadId: "t1", turnId: "turn1" };
+  const call = (id, step) =>
+    bot.receive({
+      id,
+      method: "item/tool/call",
+      params: { ...turn, tool: "desktop", arguments: { steps: [step] } },
+    });
+  const visit = { action: "visit", text: "https://example.com/" };
+  await call(1, { ...visit, text: visit.text + "search?q=private" });
+  assert.equal(sent.at(-1).result.success, false);
+  const reason = sent.at(-1).result.contentItems[0].text;
+  assert.match(reason, /homepage/);
+  assert.doesNotMatch(reason, /example|private/);
+  assert.deepEqual(inputs, []);
+  await call(2, visit);
+  await call(3, { action: "click", x: 1380, y: 920 });
+  assert.equal(sent.at(-1).result.success, false);
+  assert.match(sent.at(-1).result.contentItems[0].text, /1000/);
+  assert.deepEqual(inputs, [visit]);
+  const click = { action: "click", x: 500, y: 450 };
+  await call(4, click);
+  assert.deepEqual(inputs, [visit, click]);
+  await bot.receive({
+    method: "item/agentMessage/delta",
+    params: { ...turn, delta: "Search is focused." },
+  });
+  await bot.receive({
+    method: "turn/completed",
+    params: { threadId: "t1", turn: { id: "turn1", status: "completed" } },
+  });
+  assert.deepEqual(done, ["Search is focused."]);
+});
+
 test("closed Subscription ignores late ask and audio calls", async () => {
   const { Subscription } = require("../app/codex");
   const statuses = [];

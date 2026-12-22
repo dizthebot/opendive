@@ -2377,7 +2377,8 @@ async function execute(steps, localOnly, resolveStep, batch) {
       if (pointerInput && !background && (!adaptive || usesPointer(s)))
         trackPointer = true;
       await checkFocus();
-      if (before.keyboard) await guard.checkKeyboard(before, s, checkFocus);
+      if (before.keyboard || before.screenOnly)
+        await guard.checkKeyboard(before, s, checkFocus);
       if (keyboardTarget) guard.keyboardTarget();
       if (!localOnly && (a.includes("click") || a === "drag")) {
         await guard.recheck(before, s, { check: checkFocus });

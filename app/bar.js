@@ -7,7 +7,7 @@ let wording,
 let spoken = "";
 let hint = defaultPrompt;
 function preview(text) {
-  spoken = text?.trim() || "";
+  spoken = text?.trim().replace(/\s+/gu, " ") || "";
   input.placeholder = spoken || hint;
 }
 function clearPreview() {
@@ -78,7 +78,14 @@ for (const child of $("settings").children) barObserver.observe(child);
 
 // The live state already has a dedicated line. Avoid opening an answer
 // panel for a second copy of "Listening" on every quiet turn.
-let listeningMessage = false;
+let listeningMessage = false,
+  voicePhase = "";
+const voicePhases = new Set([
+  "Transcribing locally…",
+  "Looking…",
+  "Thinking…",
+  "Thinking locally…",
+]);
 const playback = new ReplyAudio();
 playback.change = (active) => {
   $("muteReply").hidden = !active;
@@ -99,7 +106,7 @@ function syncResponse() {
   $("response").hidden =
     !$("approval").hidden ||
     !$("answer").textContent ||
-    (listeningMessage && voice && !$("identity").hidden);
+    ((listeningMessage || !!voicePhase) && voice && !$("identity").hidden);
 }
 function foldBar(value) {
   if (value && (!$("settings").hidden || !$("approval").hidden)) return;
@@ -187,7 +194,7 @@ function refresh() {
       ? "Preparing voice…"
       : "Speaking"
     : busy
-      ? wording?.working || tr("Working")
+      ? (voice && voicePhase) || wording?.working || tr("Working")
       : voice
         ? muted
           ? "Mic off"
@@ -246,6 +253,7 @@ function status(text, whisperHelp = false, streaming = false) {
   const { scrollTop, scrollHeight, clientHeight } = answer;
   const atBottom = scrollHeight - clientHeight - scrollTop <= 1;
   listeningMessage = text === "Listening…" || text === tr("Listening…");
+  voicePhase = !streaming && voice && voicePhases.has(text) ? tr(text) : "";
   text = String(text ?? "");
   const reply =
     wording && text === "Listening…"
@@ -259,13 +267,14 @@ function status(text, whisperHelp = false, streaming = false) {
     renderReply(answer, reply, continuing);
   if (focused && !answer.contains(document.activeElement))
     answer.focus({ preventScroll: true });
-  syncResponse();
+  answerReady = false;
+  previousReply = reply;
+  // Show short microphone phases in the existing status line. Opening a
+  // new panel for each phase also moves the native window near a screen edge.
+  refresh();
   // Keep the reader's place only while the same reply is growing or finishing.
   answer.scrollTop =
     continuing && (focused || !atBottom) ? scrollTop : answer.scrollHeight;
-  answerReady = false;
-  previousReply = reply;
-  companion.paint();
 }
 function fail(e) {
   status(
