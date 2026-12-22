@@ -32,6 +32,14 @@ Choose **OpenRouter API**, **Vercel AI Gateway** or **TrustedRouter API** in **S
 
 Start with a typed request. For voice input with Claude, start [local Whisper](../offline/) and refresh the connection. Look for **Whisper ready**. OpenDive 1.7 and later supports this on all three gateways. Your recording stays on your computer. The gateway and model provider receive the transcript and any shared screenshots. OpenRouter models marked **Voice input** receive audio directly instead.
 
+## Can I pause mid-sentence?
+
+With local Whisper, you might say “Draft a reply”, take a breath and add “for Friday”. If you resume while the first part is still being transcribed, OpenDive 1.11.6 joins the parts into one request. It can combine up to four clips.
+
+OpenDive doesn't wait longer before sending a short command. If the first part has already been sent, the next part starts a separate request. The same pause can give different results depending on how quickly your computer transcribes the audio.
+
+If a clip is empty or there are too many clips, repeat the full request. **Stop**, a typed request or an approval prompt clears pending speech. Once an action starts, new speech interrupts it as usual. Live audio services handle pauses separately.
+
 ## Can I change a request while it runs?
 
 On Gemini Live, OpenRouter Live and OpenAI Realtime, sustained microphone input can interrupt pending work locally while the provider processes the next phrase. A click that already reached an app can still take effect. For a reliable stop, use **Stop**.

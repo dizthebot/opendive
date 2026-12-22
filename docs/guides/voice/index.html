@@ -82,6 +82,7 @@
 <a href="#how-do-i-talk-from-another-app">How do I talk from another app?</a>
 <a href="#how-do-i-choose-a-model">How do I choose a model?</a>
 <a href="#can-i-use-claude">Can I use Claude?</a>
+<a href="#can-i-pause-mid-sentence">Can I pause mid-sentence?</a>
 <a href="#can-i-change-a-request-while-it-runs">Can I change a request while it runs?</a>
 <a href="#what-does-each-provider-receive">What does each provider receive?</a>
 <a href="#does-astra-stream-my-screen">Does Astra stream my screen?</a>
@@ -104,6 +105,10 @@
 <h2 id="can-i-use-claude">Can I use Claude?</h2>
 <p>Choose <strong>OpenRouter API</strong>, <strong>Vercel AI Gateway</strong> or <strong>TrustedRouter API</strong> in <strong>Settings → Connection</strong>. Add the gateway’s API key, then select an available Claude model that supports images and tools. Look under <strong>All compatible</strong> if the model is missing from the suggestions. The gateway bills usage separately. OpenDive does not use a Claude Pro or Max login.</p>
 <p>Start with a typed request. For voice input with Claude, start <a href="../offline/">local Whisper</a> and refresh the connection. Look for <strong>Whisper ready</strong>. OpenDive 1.7 and later supports this on all three gateways. Your recording stays on your computer. The gateway and model provider receive the transcript and any shared screenshots. OpenRouter models marked <strong>Voice input</strong> receive audio directly instead.</p>
+<h2 id="can-i-pause-mid-sentence">Can I pause mid-sentence?</h2>
+<p>With local Whisper, you might say “Draft a reply”, take a breath and add “for Friday”. If you resume while the first part is still being transcribed, OpenDive 1.11.6 joins the parts into one request. It can combine up to four clips.</p>
+<p>OpenDive doesn&#39;t wait longer before sending a short command. If the first part has already been sent, the next part starts a separate request. The same pause can give different results depending on how quickly your computer transcribes the audio.</p>
+<p>If a clip is empty or there are too many clips, repeat the full request. <strong>Stop</strong>, a typed request or an approval prompt clears pending speech. Once an action starts, new speech interrupts it as usual. Live audio services handle pauses separately.</p>
 <h2 id="can-i-change-a-request-while-it-runs">Can I change a request while it runs?</h2>
 <p>On Gemini Live, OpenRouter Live and OpenAI Realtime, sustained microphone input can interrupt pending work locally while the provider processes the next phrase. A click that already reached an app can still take effect. For a reliable stop, use <strong>Stop</strong>.</p>
 <p>With local Whisper, try “Actually, use the other window” or “Non, plutôt la deuxième fenêtre” during an active task. OpenDive can attach the previous goal and action names to that correction once, for up to 30 seconds. Only the final transcript is used.</p>

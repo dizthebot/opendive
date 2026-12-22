@@ -71,7 +71,7 @@
             "name": "OpenDive",
             "url": "https://elreco.github.io/opendive/",
             "description": "OpenDive is a free, open-source alternative to OpenAI Skydive. Control apps by voice or text on macOS, Windows and Linux with a local or hosted AI model.",
-            "softwareVersion": "1.11.5",
+            "softwareVersion": "1.11.6",
             "sameAs": "https://github.com/elreco/opendive",
             "applicationCategory": "UtilitiesApplication",
             "applicationSubCategory": "Desktop automation",
@@ -486,6 +486,14 @@ npm start</code></pre>
               Check Speak replies in Settings → Voice &amp; language. GPT-Live sends its own audio over the live connection.
               ChatGPT and other text connections use an installed system voice by default.
               Optional cloud readers receive reply text and may charge for speech. Local commands give text feedback. <a href="guides/voice/">Compare voice connections</a>.
+            </p>
+          </details>
+          <details>
+            <summary>Can I pause mid-sentence?</summary>
+            <p>
+              If you resume speaking while local Whisper is still transcribing,
+              OpenDive joins up to four clips into one request. For example, “Draft a reply”
+              and “for Friday” stay together. <a href="guides/voice/#can-i-pause-mid-sentence">See how pauses work</a>.
             </p>
           </details>
           <details>
