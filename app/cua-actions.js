@@ -188,7 +188,11 @@ function makeInput(step, position, size, platform = process.platform) {
       "move_cursor",
       platform === "win32" ? { ...args, scope: "window" } : args,
     ];
-  if (["click", "double_click", "right_click"].includes(a)) return [a, args];
+  // Cua's double_click and right_click tools refuse scope:desktop. Its click
+  // tool covers both at a screen position.
+  if (a === "click") return ["click", args];
+  if (a === "double_click") return ["click", { ...args, count: 2 }];
+  if (a === "right_click") return ["click", { ...args, button: "right" }];
   throw Error("Unknown native input");
 }
 // An OpenDive accessibility ID is not a Cua element_token. Bind the
