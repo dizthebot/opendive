@@ -68,12 +68,15 @@ test("desktop coordinates map to physical pixels and always stay inside the disp
         { x: 0.999999, y: 0.5 },
         size,
       );
-      assert.equal(tool, a === "move" ? "move_cursor" : a);
+      // Cua's double_click and right_click tools refuse scope:desktop.
+      assert.equal(tool, a === "move" ? "move_cursor" : "click");
       assert.deepEqual(args, {
         scope:
           a === "move" && process.platform === "win32" ? "window" : "desktop",
         x: size.width - 1,
         y: size.height / 2,
+        ...(a === "double_click" && { count: 2 }),
+        ...(a === "right_click" && { button: "right" }),
       });
     }
   }
