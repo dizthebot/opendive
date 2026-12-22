@@ -608,13 +608,16 @@ class Gemini {
       feedback;
     for (const [i, steps] of batches.entries()) {
       try {
-        batches[i] = modelSteps(steps, single);
+        batches[i] = modelSteps(steps, single, this.defer);
       } catch (e) {
+        batches[i] = [];
         if (e.code === "INVALID_DESTINATION") invalid = true;
         else feedback = planFeedback(e);
       }
     }
     if (invalid || feedback) {
+      if (!single && batches.some((batch) => batch.length))
+        this.defer?.(batches.flat());
       for (const id of ids) this.seen.add(id);
       const stop = invalid && !!turn.rejectedLocation;
       if (invalid) turn.rejectedLocation = true;
@@ -691,6 +694,7 @@ class Gemini {
               { action: "label", text: turn.target, ...point },
             ]);
         }
+        if (skip && !single) this.defer?.(input);
         if (!skip) this.screen.invalidate();
         const output = skip
           ? "Skipped. Inspect the updated screen and plan the remaining steps."

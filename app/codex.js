@@ -481,7 +481,7 @@ class Subscription {
       }
       let checked;
       try {
-        checked = modelSteps(steps);
+        checked = modelSteps(steps, false, this.defer);
       } catch (e) {
         const text = planFeedback(e);
         this.server.send({

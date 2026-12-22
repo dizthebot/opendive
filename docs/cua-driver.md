@@ -58,6 +58,8 @@ If two tool requests overlap, OpenDive can tell the model which call it skipped 
 
 When the model stops with skipped actions or an uncertain result, check the last change. If **Continue** appears, select it within two minutes to let the same provider inspect the current view and work on the remaining goal. The button requires a known request, such as a typed command or an available transcript. It cannot recover an audio-only request without a transcript.
 
+**Continue** preserves a record of the inputs still missing. For example, clicking back into a field leaves a skipped edit pending. Typing the draft still leaves a skipped Enter key pending. The app asks the model to inspect the result after it sends a recovered input. History shows action names without the draft or keystrokes.
+
 The app discards queued steps and keeps its duplicate checks. The model may still misjudge the result. Check messages, submissions and payments before continuing. Dismiss, Stop, changing windows in the scope picker or starting another task clears the option. A denied approval cannot be resumed this way.
 
 ## How does a desktop plan stay attached to the screen?

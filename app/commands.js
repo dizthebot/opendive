@@ -417,23 +417,40 @@ function validate(steps) {
 }
 // Model adapters sometimes use open or launch for a web destination.
 // Keep the command validator for saved workflows and local aliases strict.
-function modelSteps(steps, singleCommand = false) {
+function modelSteps(steps, singleCommand = false, defer) {
   if (!Array.isArray(steps) || steps.length > maxSteps) return validate(steps);
-  const plan = validate(
-    steps.map((step) => {
-      if (
-        !["open", "launch"].includes(step?.action) ||
-        typeof step.text !== "string"
-      )
-        return step;
-      const site = website(step.text);
-      if (site) return site;
-      if (step.action === "open" && !appNames.includes(appName(step.text))) {
-        return { ...step, action: "launch" };
-      }
+  const plan = steps.map((step) => {
+    if (
+      !["open", "launch"].includes(step?.action) ||
+      typeof step.text !== "string"
+    )
       return step;
-    }),
-  );
+    const site = website(step.text);
+    if (site) return site;
+    if (step.action === "open" && !appNames.includes(appName(step.text))) {
+      return { ...step, action: "launch" };
+    }
+    return step;
+  });
+  try {
+    validate(plan);
+  } catch (error) {
+    // For a rejected position or amount we know which action was missing.
+    // Never pass rejected arguments to the journal or back to the model.
+    if (
+      !singleCommand &&
+      plan.length === 1 &&
+      [
+        "INVALID_POSITION",
+        "INVALID_REGION",
+        "INVALID_SCROLL",
+        "INVALID_DRAG",
+      ].includes(error.code) &&
+      plan[0].action !== "cua"
+    )
+      defer?.([{ action: plan[0].action }]);
+    throw error;
+  }
   // A constrained voice shortcut has its own exact one-action target.
   // Some providers ignore maxItems. Fail before any side effect and return
   // a tool result, so the existing provider loop can correct the proposal.
@@ -441,10 +458,14 @@ function modelSteps(steps, singleCommand = false) {
   // A trailing wait from a legacy client needs only the new observation
   // already returned by this call. Never skip a wait before an action.
   while (plan.length > 1 && plan.at(-1).action === "wait") plan.pop();
-  if (plan.length > 1)
+  if (plan.length > 1) {
+    // All steps are valid but share a stale observation. Retain the
+    // outstanding operations for the next turn, never dispatch this batch.
+    defer?.(plan);
     throw Object.assign(Error("Expected one desktop step"), {
       code: "MULTIPLE_DESKTOP_STEPS",
     });
+  }
   return plan;
 }
 // This failure happens during validation of the whole call, before dispatch.

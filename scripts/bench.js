@@ -101,7 +101,7 @@ async function run(win, t, provider, model, key) {
             "document.activeElement?.tagName === 'INPUT'",
           )),
       ),
-      nextStep(task.steps, task.remaining),
+      nextStep(task.steps, task.remaining, false, task.recovered),
       task.steps.length && reminder(t.request),
     ]
       .filter(Boolean)
@@ -268,6 +268,7 @@ async function run(win, t, provider, model, key) {
           frame,
           selected: (id) => (selectedModel = id),
           observe,
+          defer: (steps) => journal.defer(steps),
           act,
           arm() {},
           status() {},

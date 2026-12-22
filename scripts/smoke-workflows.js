@@ -69,6 +69,8 @@ module.exports = async function testReplay({ bar, driver, send, check }) {
     assert.deepEqual(scrolls, [600]);
     assert.equal(frame, 2);
     console.log("Pointer takeover stopped workflow replay after one scroll");
+    if (process.platform === "win32") driver.active = () => 1n;
+    await checkContinuation(bar, send, check, scrolls);
   } finally {
     driver.scroll = original.scroll;
     driver.move = original.move;
@@ -85,3 +87,61 @@ module.exports = async function testReplay({ bar, driver, send, check }) {
       systemPreferences.isTrustedAccessibilityClient = original.trusted;
   }
 };
+
+// Exercise the actual gateway, main process and Continue button. The only
+// transport is this scripted responder and the desktop above is synthetic.
+async function checkContinuation(bar, send, check, scrolls) {
+  const run = (code) => bar.webContents.executeJavaScript(code);
+  const mark = { action: "label", text: "Target", x: 400, y: 500 };
+  const scroll = { action: "scroll", x: 400, y: 500, dy: 240 };
+  const call = (id, ...steps) => ({
+    tool_calls: [
+      {
+        id,
+        type: "function",
+        function: { name: "desktop", arguments: JSON.stringify({ steps }) },
+      },
+    ],
+  });
+  const replies = [
+    call("both", mark, scroll),
+    call("mark", mark),
+    { content: "Target marked" },
+    { content: "Checking" },
+    call("scroll", scroll),
+    { content: "Scrolled" },
+  ];
+  const saved = global.fetch;
+  try {
+    global.fetch = async (url, options) => {
+      assert.equal(url, "http://127.0.0.1:8081/v1/chat/completions");
+      assert(!options.headers.Authorization);
+      assert(replies.length);
+      return Response.json({ choices: [{ message: replies.shift() }] });
+    };
+    await send("Mark the target and scroll the list");
+    for (const answer of ["Target marked", "Checking"]) {
+      await check(
+        '!busy && !$("continueTask").hidden && !$("resultNotice").hidden && $("answer").textContent==="' +
+          answer +
+          '"',
+      );
+      const entry = await run('dive.invoke("activity").then(a=>a.entries[0])');
+      assert.equal(entry.status, "Check result");
+      assert.deepEqual(entry.remaining, ["scroll"]);
+      assert.deepEqual(scrolls, [600]);
+      await run('$("continueTask").click()');
+    }
+    await check(
+      '!busy && $("answer").textContent==="Scrolled" && $("continueTask").hidden && $("resultNotice").hidden',
+    );
+    assert.equal(replies.length, 0);
+    assert.deepEqual(scrolls, [600, 240]);
+    console.log(
+      "Unfinished input survived two continuations and ran exactly once",
+    );
+  } finally {
+    await run('dive.send("stop")');
+    global.fetch = saved;
+  }
+}

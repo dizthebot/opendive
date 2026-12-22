@@ -196,7 +196,7 @@ class Guard {
   }
   // Capture and accessibility belong to one observation. Begin both before
   // waiting on either, and discard a read spanning a window transition.
-  async capture(read, onTransition) {
+  async capture(read, onTransition, acknowledge) {
     const { signal } = this;
     for (let attempt = 0; ; attempt++) {
       signal.throwIfAborted();
@@ -218,6 +218,7 @@ class Guard {
         continue;
       }
       current.frame = frame;
+      current.acknowledge = acknowledge;
       return frame;
     }
   }
@@ -239,14 +240,14 @@ class Guard {
     this.awaitingScreen = false;
     const current = (this.observation = matching ? prepared : { frame });
     current.map ??= this.map(current);
-    if (!share) return "";
-    const controls = await current.map;
+    const controls = share && (await current.map);
     if (
       this.observation !== current ||
       (this.observedFocus && this.active() !== this.observedFocus)
     )
       return "";
-    return hints(controls, current.keyboard?.editable);
+    current.acknowledge?.();
+    return share ? hints(controls, current.keyboard?.editable) : "";
   }
   async bindInsertion() {
     const signal = this.signal;

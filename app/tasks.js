@@ -1,6 +1,7 @@
 // A task only survives a single request. Keep the audit trail in memory and
 // never retain arguments, window identifiers, prompts, screenshots or replies.
 const { isDeepStrictEqual } = require("node:util");
+const { PendingPlan, batchInputs, observationTool } = require("./pending-plan");
 const { InputPause } = require("./input-guard");
 const { setTimeout: delay } = require("node:timers/promises");
 
@@ -76,23 +77,10 @@ function stopReason(message) {
     return "Stopped · Provider";
   return "Stopped";
 }
-// Keep the journal and the input guard in agreement about which native
-// tools only observe. A successful read cannot execute a skipped action.
-const observationTool = (name) =>
-  [
-    "tools",
-    "describe",
-    "list_windows",
-    "list_apps",
-    "get_screen_size",
-    "get_browser_state",
-    "get_window_state",
-    "verify_state",
-  ].includes(name);
 class Journal {
   entries = [];
   active = null;
-  start(provider, simulation = false) {
+  start(provider, simulation = false, pending = new PendingPlan()) {
     this.end("Interrupted");
     this.active = {
       provider,
@@ -103,6 +91,8 @@ class Journal {
       tokens: null,
       usd: null,
     };
+    this.pending = pending;
+    pending.publish(this.active);
     this.entries.unshift(this.active);
     this.entries.length = Math.min(50, this.entries.length);
     return this.active;
@@ -138,6 +128,23 @@ class Journal {
     task.steps.push(entry);
     return entry;
   }
+  // Providers can discard calls before dispatch, including multiple
+  // otherwise valid actions proposed against a single observation.
+  defer(steps) {
+    if (this.active && !this.active.simulation)
+      this.pending.record(this.active, steps, []);
+  }
+  // Bind a view to the task and action that preceded its capture. A late
+  // image from an interrupted request cannot acknowledge a newer dispatch.
+  observation() {
+    const task = this.active;
+    if (!task?.awaitingReview) return;
+    const count = task.steps.length;
+    return () => {
+      if (task === this.active && task.steps.length === count)
+        delete task.awaitingReview;
+    };
+  }
   // A change of window or an uncertain result can cut a batch short.
   // Keep the abandoned suffix as evidence, never as an executable queue.
   checkpoint(task, start, plan) {
@@ -151,31 +158,7 @@ class Journal {
     );
     if (sent.some((s) => s.state === "Verified" || s.observedChange))
       task.observedBatches = (task.observedBatches ?? 0) + 1;
-    const refused = [
-      "Skipped",
-      "App not found",
-      "Replanning",
-      "Duplicate skipped",
-    ].includes(entries.at(-1)?.state);
-    // A discarded wait is not outstanding input. Never let it mask the
-    // model's next reply, displace a pending edit or suppress live audio.
-    const tail = plan
-      .slice(entries.length - Number(refused))
-      .filter((s) => s.action !== "wait");
-    if (tail.length) {
-      task.discarded = (task.discarded || 0) + tail.length;
-      task.remainingReason = refused
-        ? entries.at(-1).reason || entries.at(-1).state
-        : undefined;
-      task.remaining = tail.map((s) =>
-        s.action === "cua" ? toolName(s) : s.action,
-      );
-    } else if (sent.length) {
-      // The next plan can have a different shape. Never try to match it by
-      // coordinates or arguments. The goal stays available on every round.
-      delete task.remaining;
-      delete task.remainingReason;
-    }
+    this.pending.record(task, plan, entries);
   }
   usage(value) {
     const task = this.active;
@@ -197,6 +180,7 @@ class Journal {
     this.active.status = status;
     this.active.elapsed = Date.now() - this.active.at;
     this.active = null;
+    this.pending = null;
   }
 }
 // Keep private context only for an explicit edit of the currently running goal.
@@ -304,21 +288,7 @@ function nativeInputs(step, limit) {
       : [{ tool, args }];
   return actions
     .slice(0, limit)
-    .filter(
-      (s) =>
-        s &&
-        [
-          "click",
-          "right_click",
-          "double_click",
-          "type_text",
-          "hotkey",
-          "press_key",
-          "set_value",
-          "scroll",
-          "drag",
-        ].includes(s.tool),
-    )
+    .filter((s) => s && batchInputs.includes(s.tool))
     .map((s) => ({
       tool: s.tool,
       args: s.args,

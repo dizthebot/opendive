@@ -39,7 +39,7 @@ class Continuation {
       return previous;
   }
 }
-function checkpoint(task, goal, provider, scope, recovery) {
+function checkpoint(task, goal, provider, scope, recovery, pending) {
   if (
     !task ||
     !goal ||
@@ -55,6 +55,7 @@ function checkpoint(task, goal, provider, scope, recovery) {
     provider,
     scope,
     recovery,
+    pending,
     evidence: nextStep(task.steps, task.remaining),
   };
 }

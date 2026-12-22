@@ -365,3 +365,59 @@ test("OpenRouter routes Claude through local Whisper and keeps native voice sepa
     assert.deepEqual(calls, audioEnabled ? ["Done"] : ["local", "Done"]);
   }
 });
+
+test("an early gateway answer after a focus click keeps the draft pending and out of memory", async () => {
+  const { Journal } = require("../app/tasks");
+  const { turnOutcome } = require("../app/turn-result");
+  const { nextStep } = require("../app/workspace");
+  const journal = new Journal();
+  const task = journal.start("vercel");
+  const click = { action: "click", x: 100, y: 100 };
+  const type = { action: "type", text: "private draft" };
+  const responses = [
+    tool([click, type], "batch"),
+    tool([click], "refocus"),
+    reply({ content: "Done" }),
+  ];
+  const hints = [],
+    inputs = [];
+  let result;
+  const bot = client(
+    async (_, options) => {
+      hints.push(
+        JSON.parse(options.body)
+          .messages.at(-1)
+          .content.filter((c) => c.type === "text")
+          .map((c) => c.text)
+          .join(" "),
+      );
+      return responses.shift();
+    },
+    {
+      defer: (steps) => journal.defer(steps),
+      observe: () => {
+        journal.observation()?.();
+        return nextStep(task.steps, task.remaining, false, task.recovered);
+      },
+      act: async (steps) => {
+        const start = task.steps.length;
+        for (const s of steps) {
+          inputs.push(s);
+          journal.step(s).state = "Sent";
+        }
+        journal.checkpoint(task, start, steps);
+      },
+      done: () => {
+        result = turnOutcome(task, false);
+        return result.accepted;
+      },
+    },
+  );
+  await bot.ask("Fill in the draft");
+  assert.deepEqual(inputs, [click]);
+  assert.match(hints[1], /Not executed.*click, type/);
+  assert.match(hints[2], /Not executed in the previous plan: type\./);
+  assert.doesNotMatch(hints[2], /private draft/);
+  assert.equal(result.status, "Check result");
+  assert.deepEqual(bot.history, []);
+});

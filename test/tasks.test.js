@@ -504,7 +504,7 @@ test("spoken corrections are single-use, explicit and never revive a cancelled g
     assert.equal(next()(instruction), instruction);
 });
 
-test("interrupted plan keeps only operation names through waits and expires on progress", () => {
+test("interrupted plan keeps only operation names and retires each step separately", () => {
   const { nextStep } = require("../app/workspace");
   const journal = new Journal();
   const task = journal.start("custom");
@@ -528,6 +528,9 @@ test("interrupted plan keeps only operation names through waits and expires on p
   assert.deepEqual(task.remaining, ["type", "press"]);
   journal.step(plan[1]).state = "Verified";
   journal.checkpoint(task, 3, [plan[1]]);
+  assert.deepEqual(task.remaining, ["press"]);
+  journal.step(plan[2]).state = "Sent";
+  journal.checkpoint(task, 4, [plan[2]]);
   assert.equal(task.remaining, undefined);
   const fresh = journal.start("gemini");
   journal.checkpoint(task, 0, plan);
