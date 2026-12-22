@@ -1268,3 +1268,49 @@ test("a missing Windows field gets one read in the identical window only", async
     );
   }
 });
+
+test("keyboard input without a field waits for a matching screen at dispatch", async () => {
+  const step = { action: "type", text: "hello" };
+  for (const scenario of ["repaint", "changed", "focus", "stop"]) {
+    const screen =
+      scenario === "changed"
+        ? ["dialog", "other", "other"]
+        : ["dialog", "before"];
+    const { guard, events } = setup({ screen });
+    await guard.observe("before");
+    const proposal = await guard.before(step, noop, { checkAtDispatch: true });
+    assert.deepEqual(events, ["ask"]);
+    assert.equal(screen[0], "dialog");
+    let sent = 0;
+    const signal = guard.signal;
+    guard.delay = async () => {
+      if (scenario === "stop") guard.reset();
+    };
+    const check = () => {
+      if (scenario === "focus" && screen.length === 1)
+        throw Error("Focus changed");
+    };
+    const dispatch = nativeStep(
+      {
+        connect: async () => new Map(),
+        cursor: noop,
+        call: async (name) => {
+          assert.equal(name, "type_text");
+          sent++;
+        },
+      },
+      step,
+      null,
+      bounds,
+      signal,
+      () => guard.checkKeyboard(proposal, step, check),
+    );
+    if (scenario === "repaint") await dispatch;
+    else if (scenario === "changed")
+      await assert.rejects(dispatch, { beforeInput: true });
+    else if (scenario === "focus") await assert.rejects(dispatch, /Focus/);
+    else await assert.rejects(dispatch, { name: "AbortError" });
+    assert.deepEqual(events, ["ask"]);
+    assert.equal(sent, scenario === "repaint" ? 1 : 0);
+  }
+});

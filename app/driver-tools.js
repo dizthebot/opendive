@@ -269,12 +269,12 @@ function requested(tools, name, args) {
     { action: "cua", text: JSON.stringify({ tool: name, arguments: args }) },
   ];
 }
-function actions(tools, name, args) {
-  return modelSteps(requested(tools, name, args));
+function actions(tools, name, args, defer) {
+  return modelSteps(requested(tools, name, args), false, defer);
 }
-function plan(tools, name, args) {
+function plan(tools, name, args, defer) {
   try {
-    return { steps: actions(tools, name, args) };
+    return { steps: actions(tools, name, args, defer) };
   } catch (e) {
     return { feedback: planFeedback(e) };
   }

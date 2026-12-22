@@ -47,7 +47,9 @@ function parseTool(text) {
   try {
     req = JSON.parse(text);
   } catch {
-    throw Error("Invalid Cua request");
+    throw Object.assign(Error("Invalid Cua request"), {
+      code: "INVALID_CUA_REQUEST",
+    });
   }
   if (
     !req ||
@@ -58,7 +60,9 @@ function parseTool(text) {
         typeof req.arguments !== "object" ||
         Array.isArray(req.arguments)))
   )
-    throw Error("Invalid Cua arguments");
+    throw Object.assign(Error("Invalid Cua arguments"), {
+      code: "INVALID_CUA_REQUEST",
+    });
   return req;
 }
 // Exact read requests do not depend on the foreground pointer.
@@ -750,8 +754,11 @@ async function modelTool(
     q.tool === "get_window_state" &&
     ("capture_mode" in args || "max_dimension" in args)
   )
-    throw Error(
-      "Use include_accessibility_tree and max_image_dimension for get_window_state. Screenshots are disabled for this read.",
+    throw Object.assign(
+      Error(
+        "No call ran. Use include_accessibility_tree and max_image_dimension for get_window_state. Screenshots are disabled for this read.",
+      ),
+      { code: "INVALID_BATCH_TARGET" },
     );
   if (localOnly(args))
     throw Error("Use Apps & tools for files or other sessions.");

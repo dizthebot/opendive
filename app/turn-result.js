@@ -22,9 +22,17 @@ function reminder(goal) {
 // An unrelated read or a wait cannot turn an inconclusive native check
 // into a successful one. No raw target data is retained in the journal.
 function uncertainResult(task) {
+  if (task?.uncertainInput)
+    return "A previously blocked input may have been sent. Inspect the result without repeating it.";
+  if (task?.awaitingReview)
+    return "Input sent after replanning. Check the updated view before concluding.";
   const last = task?.steps?.findLast(
     (s) =>
-      s.action === "verify_state" || s.action === "run_steps" || s.sequence,
+      s.action === "verify_state" ||
+      // A sequence rejected before dispatch cannot have a driver report.
+      (s.action === "run_steps" &&
+        !["Skipped", "Replanning"].includes(s.state)) ||
+      s.sequence,
   );
   if (!last) return;
   if (last.action === "verify_state") {

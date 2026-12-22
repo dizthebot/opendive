@@ -6,11 +6,7 @@ main:has(#command[hidden], #command.folded) .companionOnly,
   display: none !important;
 }
 main.deck:has(#command:not([hidden], .folded)) {
-  --inset: light-dark(#fff, #17131b);
-  --tray: light-dark(#f3ece7, #1b151e);
-  background:
-    linear-gradient(120deg, light-dark(#ffede257, #ff91480a), transparent 40%),
-    var(--surface);
+  background: var(--companion-background);
   border-radius: 20px;
   max-height: min(698px, var(--room, 698px));
   overflow-y: auto;

@@ -14,12 +14,12 @@ const speech = endpoint("whisper");
 const json = (data) => Response.json(data);
 const reply = (message) => json({ choices: [{ message }] });
 const clip = "data:audio/wav;base64,YXVkaW8=";
-const tool = (steps) =>
+const tool = (steps, id = "test-call") =>
   reply({
     role: "assistant",
     tool_calls: [
       {
-        id: "test-call",
+        id,
         type: "function",
         function: { name: "desktop", arguments: JSON.stringify({ steps }) },
       },
@@ -193,14 +193,57 @@ test("gateway failures surface actionable errors without falling back to another
       "What is this?",
     );
   }
-  await client(
-    async () => tool([{ action: "scroll", dy: 9000 }]),
-    callback,
-  ).ask("Show me more");
+  assert.equal(errors.length, 3);
   assert.match(errors[0], /Vercel AI Gateway API key/);
   assert.match(errors[1], /credits/);
   assert.match(errors[2], /rate limit/);
-  assert.match(errors[3], /Invalid scroll/);
+});
+
+test("the gateway can correct a rejected scroll only with a fresh call ID", async () => {
+  const scroll = { action: "scroll", dy: 600, x: 500, y: 500 };
+  for (const id of ["corrected", "test-call"]) {
+    const actions = [];
+    const responses = [
+      tool([{ ...scroll, dy: 9000 }]),
+      tool([scroll], id),
+      reply({ content: "Scrolled" }),
+    ];
+    const results = [];
+    const outcomes = [];
+    await client(
+      async (url, options) => {
+        assert.equal(url, gateway + "/chat/completions");
+        const { messages } = JSON.parse(options.body);
+        const result = messages.at(-2);
+        if (result.role === "tool") results.push(result);
+        return responses.shift();
+      },
+      {
+        act: async (steps) => {
+          actions.push(...steps);
+          return "Scroll sent";
+        },
+        done: (answer) => outcomes.push(answer),
+        error: (error) => outcomes.push(error),
+      },
+    ).ask("Show me more");
+    assert.equal(results[0].tool_call_id, "test-call");
+    assert.match(results[0].content, /No actions ran.*integer dy.*-3000.*3000/);
+    assert.doesNotMatch(results[0].content, /9000/);
+    if (id === "corrected") {
+      assert.deepEqual(actions, [scroll]);
+      assert.deepEqual(results[1], {
+        role: "tool",
+        tool_call_id: id,
+        content: "Scroll sent",
+      });
+      assert.deepEqual(outcomes, ["Scrolled"]);
+    } else {
+      assert.equal(results.length, 1);
+      assert.deepEqual(actions, []);
+      assert.deepEqual(outcomes, ["Paused · Duplicate tool request."]);
+    }
+  }
 });
 
 test("a custom provider uses its own base URL and optional API key", async () => {
@@ -321,4 +364,60 @@ test("OpenRouter routes Claude through local Whisper and keeps native voice sepa
     await agent.ask(null, clip);
     assert.deepEqual(calls, audioEnabled ? ["Done"] : ["local", "Done"]);
   }
+});
+
+test("an early gateway answer after a focus click keeps the draft pending and out of memory", async () => {
+  const { Journal } = require("../app/tasks");
+  const { turnOutcome } = require("../app/turn-result");
+  const { nextStep } = require("../app/workspace");
+  const journal = new Journal();
+  const task = journal.start("vercel");
+  const click = { action: "click", x: 100, y: 100 };
+  const type = { action: "type", text: "private draft" };
+  const responses = [
+    tool([click, type], "batch"),
+    tool([click], "refocus"),
+    reply({ content: "Done" }),
+  ];
+  const hints = [],
+    inputs = [];
+  let result;
+  const bot = client(
+    async (_, options) => {
+      hints.push(
+        JSON.parse(options.body)
+          .messages.at(-1)
+          .content.filter((c) => c.type === "text")
+          .map((c) => c.text)
+          .join(" "),
+      );
+      return responses.shift();
+    },
+    {
+      defer: (steps) => journal.defer(steps),
+      observe: () => {
+        journal.observation()?.();
+        return nextStep(task.steps, task.remaining, false, task.recovered);
+      },
+      act: async (steps) => {
+        const start = task.steps.length;
+        for (const s of steps) {
+          inputs.push(s);
+          journal.step(s).state = "Sent";
+        }
+        journal.checkpoint(task, start, steps);
+      },
+      done: () => {
+        result = turnOutcome(task, false);
+        return result.accepted;
+      },
+    },
+  );
+  await bot.ask("Fill in the draft");
+  assert.deepEqual(inputs, [click]);
+  assert.match(hints[1], /Not executed.*click, type/);
+  assert.match(hints[2], /Not executed in the previous plan: type\./);
+  assert.doesNotMatch(hints[2], /private draft/);
+  assert.equal(result.status, "Check result");
+  assert.deepEqual(bot.history, []);
 });

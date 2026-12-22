@@ -341,7 +341,7 @@ function validate(steps) {
         !s.text ||
         s.text.length > (a === "cua" ? 32000 : 5000))
     )
-      throw Error("Invalid text");
+      throw Object.assign(Error("Invalid text"), { code: "INVALID_TEXT" });
     if (a === "visit") {
       const site = website(s.text);
       if (!site)
@@ -377,7 +377,9 @@ function validate(steps) {
         });
     }
     if (a === "scroll" && (!Number.isInteger(s.dy) || Math.abs(s.dy) > 3000))
-      throw Error("Invalid scroll amount");
+      throw Object.assign(Error("Invalid scroll amount"), {
+        code: "INVALID_SCROLL",
+      });
     if (
       a === "record" &&
       (!Number.isInteger(s.seconds) || s.seconds < 1 || s.seconds > 15)
@@ -389,7 +391,9 @@ function validate(steps) {
       y != null
     ) {
       if (![x, y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1000))
-        throw Error("Invalid position");
+        throw Object.assign(Error("Invalid position"), {
+          code: "INVALID_POSITION",
+        });
     }
     if (
       a === "drag" &&
@@ -398,36 +402,55 @@ function validate(steps) {
       ) ||
         (x === s.toX && y === s.toY))
     )
-      throw Error("Invalid drag destination");
+      throw Object.assign(Error("Invalid drag destination"), {
+        code: "INVALID_DRAG",
+      });
     if (
       ["box", "line", "copy_region"].includes(a) &&
       (![w, h].every((n) => Number.isFinite(n) && n > 0) ||
         x + w > 1000 ||
         y + h > 1000)
     )
-      throw Error("Invalid region");
+      throw Object.assign(Error("Invalid region"), { code: "INVALID_REGION" });
   }
   return steps;
 }
 // Model adapters sometimes use open or launch for a web destination.
 // Keep the command validator for saved workflows and local aliases strict.
-function modelSteps(steps, singleCommand = false) {
+function modelSteps(steps, singleCommand = false, defer) {
   if (!Array.isArray(steps) || steps.length > maxSteps) return validate(steps);
-  const plan = validate(
-    steps.map((step) => {
-      if (
-        !["open", "launch"].includes(step?.action) ||
-        typeof step.text !== "string"
-      )
-        return step;
-      const site = website(step.text);
-      if (site) return site;
-      if (step.action === "open" && !appNames.includes(appName(step.text))) {
-        return { ...step, action: "launch" };
-      }
+  const plan = steps.map((step) => {
+    if (
+      !["open", "launch"].includes(step?.action) ||
+      typeof step.text !== "string"
+    )
       return step;
-    }),
-  );
+    const site = website(step.text);
+    if (site) return site;
+    if (step.action === "open" && !appNames.includes(appName(step.text))) {
+      return { ...step, action: "launch" };
+    }
+    return step;
+  });
+  try {
+    validate(plan);
+  } catch (error) {
+    // For a rejected position or amount we know which action was missing.
+    // Never pass rejected arguments to the journal or back to the model.
+    if (
+      !singleCommand &&
+      plan.length === 1 &&
+      [
+        "INVALID_POSITION",
+        "INVALID_REGION",
+        "INVALID_SCROLL",
+        "INVALID_DRAG",
+      ].includes(error.code) &&
+      plan[0].action !== "cua"
+    )
+      defer?.([{ action: plan[0].action }]);
+    throw error;
+  }
   // A constrained voice shortcut has its own exact one-action target.
   // Some providers ignore maxItems. Fail before any side effect and return
   // a tool result, so the existing provider loop can correct the proposal.
@@ -435,15 +458,42 @@ function modelSteps(steps, singleCommand = false) {
   // A trailing wait from a legacy client needs only the new observation
   // already returned by this call. Never skip a wait before an action.
   while (plan.length > 1 && plan.at(-1).action === "wait") plan.pop();
-  if (plan.length > 1)
+  if (plan.length > 1) {
+    // All steps are valid but share a stale observation. Retain the
+    // outstanding operations for the next turn, never dispatch this batch.
+    defer?.(plan);
     throw Object.assign(Error("Expected one desktop step"), {
       code: "MULTIPLE_DESKTOP_STEPS",
     });
+  }
   return plan;
 }
 // This failure happens during validation of the whole call, before dispatch.
-// Never feed the model raw exception text or the rejected key sequence.
+// Only known argument errors can be corrected. Never echo a URL, text,
+// coordinates or exception from the rejected proposal back to a provider.
+const corrections = {
+  INVALID_DESTINATION:
+    "Use visit only for a public HTTPS homepage without a path, query, credentials or port. Use launch only for an installed app name. If the requested destination cannot be opened safely, ask the user.",
+  INVALID_POSITION:
+    "Use both x and y, normalized separately from 0 to 1000 on the latest screen. Do not clamp or guess a target.",
+  INVALID_DRAG:
+    "For drag use distinct start (x, y) and end (toX, toY) positions from 0 to 1000 on the latest screen.",
+  INVALID_REGION:
+    "Use positive w and h. Both x + w and y + h must be at most 1000.",
+  INVALID_SCROLL:
+    "Use an integer dy between -3000 and 3000, positive down. Include the intended x and y.",
+  INVALID_TEXT:
+    "Provide the required nonempty text string for this action. Use at most 5000 characters for typing. Do not invent missing content.",
+  INVALID_CUA_REQUEST:
+    "Use a declared native function or a single cua step with text containing a JSON object with tool and an arguments object.",
+};
 function planFeedback(error) {
+  if (Object.hasOwn(corrections, error.code))
+    return (
+      "No actions ran in this call. " +
+      corrections[error.code] +
+      " Correct only this call. Do not replay earlier actions."
+    );
   if (error.code === "MULTIPLE_DESKTOP_STEPS")
     return "No actions ran in this call. Send exactly one desktop step now. Inspect its result before planning the next step. For a known window use run_steps with named controls when available. Do not replay earlier calls.";
   if (error.code !== "INVALID_SHORTCUT") throw error;

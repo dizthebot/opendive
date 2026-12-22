@@ -196,7 +196,7 @@ class Guard {
   }
   // Capture and accessibility belong to one observation. Begin both before
   // waiting on either, and discard a read spanning a window transition.
-  async capture(read, onTransition) {
+  async capture(read, onTransition, acknowledge) {
     const { signal } = this;
     for (let attempt = 0; ; attempt++) {
       signal.throwIfAborted();
@@ -218,6 +218,7 @@ class Guard {
         continue;
       }
       current.frame = frame;
+      current.acknowledge = acknowledge;
       return frame;
     }
   }
@@ -239,14 +240,14 @@ class Guard {
     this.awaitingScreen = false;
     const current = (this.observation = matching ? prepared : { frame });
     current.map ??= this.map(current);
-    if (!share) return "";
-    const controls = await current.map;
+    const controls = share && (await current.map);
     if (
       this.observation !== current ||
       (this.observedFocus && this.active() !== this.observedFocus)
     )
       return "";
-    return hints(controls, current.keyboard?.editable);
+    current.acknowledge?.();
+    return share ? hints(controls, current.keyboard?.editable) : "";
   }
   async bindInsertion() {
     const signal = this.signal;
@@ -364,6 +365,11 @@ class Guard {
     const { signal } = this;
     const { keyboard } = proposal;
     const verify = async () => {
+      if (proposal.screenOnly) {
+        await check();
+        signal.throwIfAborted();
+        return;
+      }
       const area = await this.keyboardArea(keyboard, check, signal);
       signal.throwIfAborted();
       if (
@@ -382,7 +388,7 @@ class Guard {
         signal.throwIfAborted();
         await check();
         area = await verify();
-        current = await this.read();
+        current = await this.read(true);
         signal.throwIfAborted();
         if (!current) stale("Paused · No screen image. Check screen sharing.");
         if (this.patchMatches(frame, current, step, area)) {
@@ -395,6 +401,8 @@ class Guard {
     };
     const fresh = await compare(proposal.frame);
     if (!fresh) return;
+    if (proposal.screenOnly)
+      shifted("Paused · The target changed on screen.", "pixels");
     if (proposal.reobserve)
       shifted("Paused · The field changed before input.", "field");
     this.diagnostic("field-preview-renewed");
@@ -537,6 +545,10 @@ class Guard {
     // Validate the focused control immediately before dispatch, after the
     // driver has connected. A blinking video outside this field is irrelevant.
     if (keyboard) return { keyboard, frame, area, reobserve };
+    // Without a native field identity compare the entire original screen.
+    // Wait for the driver before checking, just like field-bound input.
+    if (checkAtDispatch && ["type", "press"].includes(step.action))
+      return { frame, screenOnly: true };
     // Cua does not move the pointer before dispatch. Production checks the
     // approved target once, immediately before sending input.
     if ((preflight || checkAtDispatch) && (click || step.action === "drag")) {

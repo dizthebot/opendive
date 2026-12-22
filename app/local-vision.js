@@ -300,7 +300,7 @@ class LocalVision {
         messages.push({ role: "assistant", content });
         let checked;
         try {
-          checked = modelSteps(steps);
+          checked = modelSteps(steps, false, this.defer);
         } catch (e) {
           // Small local models often misname an app or a key. Nothing ran yet,
           // so say why once and let the model correct the batch.

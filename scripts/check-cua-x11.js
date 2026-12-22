@@ -9,6 +9,7 @@ const { Guard } = require("../app/controls/guard");
 const { patchMatches } = require("../app/controls/review");
 const { Cua } = require("../app/cua");
 const { nativeStep } = require("../app/cua-actions");
+const { plan } = require("../app/driver-tools");
 
 async function exercise() {
   assert.equal(process.platform, "linux");
@@ -88,6 +89,42 @@ async function exercise() {
     await wait(300);
     assert.equal(await win.webContents.executeJavaScript("window.drags"), 1);
     console.log("Native desktop drag received on X11.");
+
+    // Exercise the model argument adapter, confirmation guard and real
+    // packaged driver together. No account or real desktop is involved.
+    win.focus();
+    await win.webContents.executeJavaScript(`{
+      document.body.innerHTML = '<input id="field" style="width:240px">';
+      document.getElementById("field").focus();
+    }`);
+    const field = await capture();
+    const invalid = plan([], "desktop", { steps: [{ action: "type" }] });
+    assert(!invalid.steps && invalid.feedback.includes("No actions ran"));
+    const text = "hello";
+    const { steps } = plan([], "desktop", {
+      steps: [{ action: "type", text }],
+    });
+    const [type] = steps;
+    await guard.observe(field);
+    let checks = 0;
+    guard.read = () => (++checks === 1 ? initial : capture());
+    const keyboard = await guard.before(type, check, {
+      checkAtDispatch: true,
+      model: true,
+    });
+    assert(keyboard.screenOnly);
+    await nativeStep(cua, type, null, bounds, guard.signal, () =>
+      guard.checkKeyboard(keyboard, type, check),
+    );
+    await wait(350);
+    assert.equal(checks, 2);
+    assert.equal(
+      await win.webContents.executeJavaScript(
+        'document.getElementById("field").value',
+      ),
+      text,
+    );
+    console.log("Corrected model step typed exactly once through Cua on X11.");
   } finally {
     await cua.close();
   }

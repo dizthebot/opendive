@@ -6,6 +6,7 @@ const {
   globalShortcut,
   screen,
   nativeImage,
+  nativeTheme,
 } = require("electron");
 
 // Compare the same patch of the proposed and current view. This catches a
@@ -189,7 +190,7 @@ function approve(
       skipTaskbar: true,
       alwaysOnTop: true,
       ...placement(),
-      backgroundColor: "#251c26",
+      backgroundColor: nativeTheme.shouldUseDarkColors ? "#211923" : "#fffcf8",
       webPreferences: {
         sandbox: true,
         contextIsolation: true,

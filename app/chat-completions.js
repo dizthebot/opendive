@@ -244,12 +244,15 @@ class ChatCompletions {
           } catch {
             throw Error("Invalid tool arguments from " + label + ".");
           }
-          return native.plan(tools, call.function.name, parsed);
+          return native.plan(tools, call.function.name, parsed, this.defer);
         });
-        const result =
-          batches.find((b) => b.feedback)?.feedback ||
-          (await this.act(batches[0].steps));
+        const rejection = batches.find((b) => b.feedback)?.feedback;
+        const result = rejection || (await this.act(batches[0].steps));
         if (turn.signal.aborted) return;
+        const unsent = batches
+          .slice(rejection ? 0 : 1)
+          .flatMap((b) => b.steps || []);
+        if (unsent.length) this.defer?.(unsent);
         messages.at(-1).content.splice(1);
         messages.push(
           message,

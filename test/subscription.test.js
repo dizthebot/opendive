@@ -449,7 +449,10 @@ test("an unavailable local server cannot switch ChatGPT back to uploading microp
   assert.deepEqual(events, ["frame"]);
 });
 test("ChatGPT can correct an oversized batch once before any actions run", async () => {
-  const { bot, events } = client();
+  const deferred = [];
+  const { bot, events } = client(Mock, {
+    defer: (steps) => deferred.push(steps),
+  });
   await bot.ask("play");
   const moves = Array.from({ length: 8 }, () => ({
     action: "press",
@@ -478,6 +481,7 @@ test("ChatGPT can correct an oversized batch once before any actions run", async
     bot.server.messages.at(-1).result.contentItems[0].text,
     /No actions ran.*exactly one desktop step/,
   );
+  assert.deepEqual(deferred, [moves]);
   const next = moves.slice(0, 1);
   await bot.receive({
     ...tool,

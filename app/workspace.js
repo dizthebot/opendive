@@ -110,11 +110,11 @@ function instructions(target, reviewMode) {
     reviewGuidance(reviewMode)
   );
 }
-function nextStep(steps, remaining, nativeDesktop = false) {
+function nextStep(steps, remaining, nativeDesktop = false, recovered = false) {
   const discarded = remaining?.length
     ? "Not executed in the previous plan: " +
       remaining.join(", ") +
-      ". Check the original goal against the new screen. Replan unfinished work from current targets only. Never replay a batch or claim a skipped action succeeded. "
+      ". Check the original goal against the new screen. Use current targets only. Drop obsolete steps, preserve user edits and ask if uncertain. Never replay sent input or claim a skipped action succeeded. "
     : "";
   if (!steps?.length) return discarded;
   const last = steps.at(-1);
@@ -147,6 +147,9 @@ function nextStep(steps, remaining, nativeDesktop = false) {
     .join(", ");
   return (
     discarded +
+    (recovered
+      ? "Compare this new view with every part of the original request. Recovering a target is only an intermediate step. Continue any unfinished work, or explain exactly what is blocked. Never repeat a dispatched action. "
+      : "") +
     recovery +
     (last.state === "Waited"
       ? "Waiting does not finish a task. If the next control is ready, continue now. "

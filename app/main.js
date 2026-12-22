@@ -356,7 +356,14 @@ const continuation = new Continuation((id) => ui("continueTask", id));
 let continuationPrompt;
 function currentCheckpoint() {
   if (!reviewing() && !simulation && !guide)
-    return checkpoint(journal.active, goal, provider(), targetWindow, recovery);
+    return checkpoint(
+      journal.active,
+      goal,
+      provider(),
+      targetWindow,
+      recovery,
+      journal.pending,
+    );
 }
 ipcMain.on("continueTask", (event, id, resume) => {
   if (!fromBar(event)) return;
@@ -386,11 +393,11 @@ function clearFollowUp() {
   clearTimeout(followUpTimer);
   followUp = null;
 }
-function ensureTask(source = provider()) {
+function ensureTask(source = provider(), pending) {
   if (!journal.active) {
     continuation.clear();
     recovery = new Recovery();
-    journal.start(source, simulation);
+    journal.start(source, simulation, pending);
   }
 }
 function allowRevision(text) {
@@ -650,10 +657,7 @@ const talk = require("./talk-shortcut")({
 });
 function previewAllowed() {
   return (
-    !reviewing() &&
-    !guard.resultPending &&
-    !journal.active?.remaining &&
-    !uncertainResult(journal.active)
+    !reviewing() && turnOutcome(journal.active, guard.resultPending).accepted
   );
 }
 const replies = require("./reply-stream")((name, text) => {
@@ -1426,7 +1430,7 @@ function listeningTip() {
     ? tr("OpenDive · Sharing screen and microphone")
     : tr("OpenDive · Listening");
 }
-const { uncertainResult, reminder, turnOutcome } = require("./turn-result");
+const { reminder, turnOutcome } = require("./turn-result");
 function finish(message, replyProvider, outcome) {
   const result = turnOutcome(journal.active, guard.resultPending, outcome);
   const { uncertain, accepted } = result;
@@ -1700,6 +1704,7 @@ async function runBatch(steps, localOnly, resolveStep) {
     signal.throwIfAborted();
     if (!localOnly && !resolveStep && journal.active?.provider !== "mcp") {
       guard.requireObservation();
+      journal.defer(steps);
       return "Previous input just settled. No new input sent. Inspect the current state and continue only unfinished work.";
     }
   }
@@ -1936,8 +1941,8 @@ async function executeNative(step, batch, signal, target, desktopReview) {
     const interrupted = userActive;
     disarm();
     if (directInput && interrupted) throw new InputPause(keyboardBusy);
-    if (!readOnlyTool(step)) recovery.assertFresh(step);
     batch.entry = journal.step(step);
+    if (!readOnlyTool(step)) recovery.assertFresh(step);
     showStep(batch.entry);
   }
   const entry = batch.entry;
@@ -2377,7 +2382,8 @@ async function execute(steps, localOnly, resolveStep, batch) {
       if (pointerInput && !background && (!adaptive || usesPointer(s)))
         trackPointer = true;
       await checkFocus();
-      if (before.keyboard) await guard.checkKeyboard(before, s, checkFocus);
+      if (before.keyboard || before.screenOnly)
+        await guard.checkKeyboard(before, s, checkFocus);
       if (keyboardTarget) guard.keyboardTarget();
       if (!localOnly && (a.includes("click") || a === "drag")) {
         await guard.recheck(before, s, { check: checkFocus });
@@ -2495,6 +2501,9 @@ function connect() {
     connectionStatus: (text) => status(tr(text)),
     usage: (data) => journal.usage(data),
     observedBatches: () => journal.active?.observedBatches ?? 0,
+    defer: (steps) => {
+      if (!guide) journal.defer(steps);
+    },
     needsScreen: () => guard.resultPending,
     needsPlan: () => guard.newPlan,
     model,
@@ -2513,9 +2522,7 @@ function connect() {
             // Live audio can arrive before finish() corrects an unverified claim.
             if (
               !data ||
-              (!guard.resultPending &&
-                !journal.active?.remaining &&
-                !uncertainResult(journal.active))
+              turnOutcome(journal.active, guard.resultPending).accepted
             )
               ui("speaker", data);
           }
@@ -2576,6 +2583,7 @@ function connect() {
           !bound &&
             cua.available &&
             !["ollama", "studio", "minicpm"].includes(mode),
+          journal.active?.recovered,
         ),
         current,
       ]
@@ -2648,6 +2656,7 @@ function connect() {
               pointerMode(config.pointerMode) === "adaptive"
                 ? waitForUser
                 : undefined,
+              journal.observation(),
             );
       return token === epoch && count === reviewCount() && !reviewing()
         ? frame
@@ -3178,7 +3187,7 @@ async function submit(event, input, previous, inserting = false, reference) {
   endTask("Interrupted");
   if (live) live.interrupt();
   else cancel();
-  ensureTask(saved || step ? "local" : provider());
+  ensureTask(saved || step ? "local" : provider(), previous?.pending);
   watchEscape();
   clearTimeout(idleTimer);
   const token = epoch;

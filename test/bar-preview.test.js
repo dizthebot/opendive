@@ -327,6 +327,24 @@ test("spoken preview stays out of the input draft and submitting it ends voice",
   assert.equal(sent[0][0], "stop");
 });
 
+test("voice transcription uses the existing line until an actual reply arrives", async () => {
+  const { elements, ui, submit } = loadBar();
+  elements.get("identity").hidden = false;
+  await submit();
+  await ui("busy", true);
+  await ui("status", "Transcribing locally…");
+  assert.equal(elements.get("state").textContent, "Transcribing locally…");
+  assert(elements.get("response").hidden);
+  await ui("partial", "ouvre\n  mon document");
+  assert.equal(elements.get("prompt").placeholder, "ouvre mon document");
+  await ui("status", "Thinking…");
+  assert(elements.get("response").hidden);
+  await ui("previewReply", "Here it is");
+  assert(!elements.get("response").hidden);
+  await ui("busy", false);
+  assert.equal(elements.get("prompt").placeholder, "Ask OpenDive…");
+});
+
 test("a typed draft survives partial and final previews and submits as typed", async () => {
   const { elements, sent, ui, submit } = loadBar();
   const input = elements.get("prompt");

@@ -507,7 +507,11 @@ test("identical images are reused only within the same Realtime turn", async () 
 });
 
 test("Realtime skips sibling inputs when the target needs a fresh image and flags empty follow-up", async () => {
-  const { client, ws, acted, done } = setup({ needsScreen: () => true });
+  const deferred = [];
+  const { client, ws, acted, done } = setup({
+    needsScreen: () => true,
+    defer: (steps) => deferred.push(steps),
+  });
   ws.open();
   await client.ask("Review the screen");
   const output = ["first", "second"].map((call_id) => ({
@@ -528,6 +532,7 @@ test("Realtime skips sibling inputs when the target needs a fresh image and flag
   );
   assert.equal(results.length, 2);
   assert.match(results[1].item.output, /Not executed/);
+  assert.deepEqual(deferred, [JSON.parse(output[1].arguments).steps]);
   await finish([]);
   assert.match(done.at(-1), /No final confirmation/);
   client.close();
@@ -601,5 +606,19 @@ test("Realtime rejects malformed shortcuts before dispatch and returns tool feed
   );
   assert.equal(replies.length, 2);
   for (const m of replies) assert.match(m.item.output, /Invalid press/);
+  client.close();
+});
+
+test("starting a typed continuation in a live session keeps the newly restored task", async () => {
+  let cancellations = 0;
+  const { client, ws } = setup({ cancel: () => cancellations++ });
+  ws.open();
+  await client.ask("Start");
+  client.interrupt();
+  assert.equal(cancellations, 1);
+  await client.ask("Continue the unfinished work");
+  assert.equal(cancellations, 1);
+  client.interrupt();
+  assert.equal(cancellations, 2);
   client.close();
 });

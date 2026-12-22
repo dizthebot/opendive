@@ -1441,8 +1441,10 @@ test("a real interruption drops overlapping calls and late feedback", async (t) 
   assert.deepEqual(errors, []);
 });
 test("a tool that needs a fresh observation blocks sibling calls and keeps the spoken goal", async (t) => {
+  const deferred = [];
   const { bot, actions, errors } = setup(t, "gemini", {
     needsScreen: () => true,
+    defer: (steps) => deferred.push(steps),
   });
   const ws = await start(bot);
   bot.audio(Buffer.alloc(640));
@@ -1454,6 +1456,7 @@ test("a tool that needs a fresh observation blocks sibling calls and keeps the s
   assert.equal(actions.length, 1);
   assert.equal(results.length, 2);
   assert.equal(results.at(-1).response.task, "Mark it and check");
+  assert.deepEqual(deferred, [label]);
   assert.match(results.at(-1).response.output, /Skipped/);
   assert.equal(results.at(-1).scheduling, undefined);
   assert.deepEqual(errors, []);
