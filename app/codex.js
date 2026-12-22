@@ -285,24 +285,19 @@ class Subscription {
   async ask(text, audio, pending, revision, reference) {
     if (this.closed) return;
     const g = this.generation;
-    const turnController =
-      audio && this.localVoice
-        ? (pending?.controller ?? new AbortController())
-        : null;
-    if (turnController) this.voiceTurn = turnController;
+    const local = audio && this.localVoice;
+    if (!audio && this.localVoice) this.speech.reset();
     if (!this.threadId) this.status("Connecting to ChatGPT…");
-    await this.ready;
-    if (this.closed || g !== this.generation) return;
-    this.arm();
-    if (turnController) {
+    if (local) {
+      this.arm();
       this.status("Transcribing locally…");
-      text = await this.speech.transcript(
-        audio,
-        turnController.signal,
-        pending,
-      );
-      if (this.closed || g !== this.generation) return;
-      this.voiceTurn = null;
+      // Register the segment before awaiting connection setup so a second
+      // speech onset or Stop can still reach it.
+      [text] = await Promise.all([
+        this.speech.transcript(audio, pending),
+        this.ready,
+      ]);
+      if (this.closed || g !== this.generation || text === null) return;
       if (!text) return noTranscript(this);
       this.partial?.(text);
       if (revision) text = revision(text);
@@ -331,6 +326,10 @@ class Subscription {
       }
       if (this.closed || g !== this.generation) return;
       audio = null;
+    } else {
+      await this.ready;
+      if (this.closed || g !== this.generation) return;
+      this.arm();
     }
     if (this.localVoice && text) this.goalKnown?.(text);
     this.status("Looking…");
@@ -581,8 +580,6 @@ class Subscription {
     this.generation++;
     this.starting = null;
     this.deadline(null);
-    this.voiceTurn?.abort();
-    this.voiceTurn = null;
     this.speech.reset();
     if (this.current) this.abort(this.current.id);
     this.current = null;
@@ -593,8 +590,6 @@ class Subscription {
     this.generation++;
     this.starting = null;
     this.deadline(null);
-    this.voiceTurn?.abort();
-    this.voiceTurn = null;
     this.speech.reset();
     this.current = null;
     this.server.close();

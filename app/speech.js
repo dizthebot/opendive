@@ -1,3 +1,5 @@
+const { VoiceQueue } = require("./voice-queue");
+
 // The renderer sends 20 ms mono PCM16 blocks at the provider’s native rate.
 function wave(data, rate = 24000) {
   const h = Buffer.alloc(44);
@@ -50,9 +52,12 @@ class SpeechOnset {
   }
 }
 function beginUtterance(client) {
-  const revision = client.speech.recognize && client.voiceRevision?.();
-  client.interrupt();
-  client.speech.revision = revision;
+  const { speech } = client;
+  if (!speech.queue?.resume()) {
+    const revision = speech.recognize && client.voiceRevision?.();
+    client.interrupt();
+    speech.revision = revision;
+  }
   client.status("Listening…");
 }
 function noTranscript(client) {
@@ -72,6 +77,7 @@ class Speech {
     this.reset();
   }
   useLocalTranscription(recognize, onPartial) {
+    this.queue = new VoiceQueue();
     this.pauseBlocks = 13;
     this.recognize = recognize;
     this.onPartial = onPartial;
@@ -85,7 +91,12 @@ class Speech {
     this.partialRequest = null;
   }
   startPartial() {
-    if (!this.onPartial || this.parts.length < 12 || this.parts.length > 150)
+    if (
+      !this.onPartial ||
+      this.queue.full ||
+      this.parts.length < 12 ||
+      this.parts.length > 150
+    )
       return;
     const controller = new AbortController();
     const request = { controller };
@@ -103,7 +114,13 @@ class Speech {
         if (this.partialRequest === request) this.partialRequest = null;
       });
   }
-  async transcript(audio, signal, pending) {
+  transcript(audio, pending) {
+    return this.queue.collect(
+      (signal) => this.recognizeClip(audio, signal, pending),
+      pending?.controller,
+    );
+  }
+  async recognizeClip(audio, signal, pending) {
     if (pending) {
       const text = await pending.result;
       signal.throwIfAborted();
@@ -114,6 +131,10 @@ class Speech {
   }
   reset() {
     this.revision = null;
+    this.queue?.clear();
+    this.resetClip();
+  }
+  resetClip() {
     this.discardTranscript();
     this.discardPartial();
     this.partialBlocks = 0;
@@ -156,7 +177,12 @@ class Speech {
         // Only Whisper can start early. Keep every action, screenshot and
         // remote request behind the normal end-of-speech boundary.
         // Limit repeat work on the local server during longer dictation.
-        if (this.recognize && this.parts.length <= 150 && this.attempts < 2) {
+        if (
+          this.recognize &&
+          !this.queue.full &&
+          this.parts.length <= 150 &&
+          this.attempts < 2
+        ) {
           this.attempts++;
           const controller = new AbortController();
           const clip = wave(Buffer.concat(this.parts), this.rate);
@@ -174,11 +200,12 @@ class Speech {
       }
       if (this.quiet >= this.pauseBlocks || this.parts.length >= 1500) {
         const revision = this.revision;
-        // The submitted turn now owns cancellation of the local request.
+        // Hand the early request to the queue. Keep the revision across
+        // a breath, but clear both on explicit interruption or review.
         const pending = this.pending;
         this.pending = null;
         const audio = wave(Buffer.concat(this.parts), this.rate);
-        this.reset();
+        this.resetClip();
         this.submit(audio, pending, revision);
       }
     }

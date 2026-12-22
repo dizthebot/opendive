@@ -257,3 +257,110 @@ test("a remote audio provider gets no speculative request", async () => {
   assert.equal(signals.length, 0);
   assert.deepEqual(actions, []);
 });
+
+for (const Client of [LocalVision, Vercel, CustomGateway]) {
+  test(
+    Client.name +
+      " preserves both sides of a 260 ms pause, including a correction",
+    async () => {
+      const first = Promise.withResolvers();
+      const { client, input, actions, signals, errors } = setup(Client, (n) =>
+        n === 1 ? first.promise : "for Friday.",
+      );
+      const goals = [];
+      let revisions = 0;
+      // Discard the fixture's initial clip to start with a fresh speech onset.
+      client.interrupt();
+      client.voiceRevision = () => {
+        revisions++;
+        return (text) => "Correction: " + text;
+      };
+      client.workflow = async (text) => goals.push(text);
+      input(10, true);
+      input(13);
+      await tick();
+      input(8, true);
+      first.resolve("Draft a reply.");
+      await tick();
+      assert.equal(signals[0].aborted, false);
+      assert.deepEqual(goals, []);
+      input(13);
+      await tick();
+      assert.equal(revisions, 1);
+      assert.deepEqual(goals, ["Correction: Draft a reply for Friday"]);
+      assert.deepEqual(actions, []);
+      assert.deepEqual(errors, []);
+      client.close();
+    },
+  );
+
+  test(
+    Client.name + " cancels both an early clip and a submitted one on Stop",
+    async () => {
+      const late = Promise.withResolvers();
+      const { client, input, actions, signals, errors } = setup(
+        Client,
+        () => late.promise,
+      );
+      input(13);
+      await tick();
+      input(8, true);
+      input(6);
+      await tick();
+      client.close();
+      late.resolve("Scroll down.");
+      await tick();
+      assert.equal(signals.length, 2);
+      assert(signals.every((s) => s.aborted));
+      assert.deepEqual(actions, []);
+      assert.deepEqual(errors, []);
+    },
+  );
+}
+
+test("a fifth local clip never runs on its own and the next request still works", async () => {
+  const late = Promise.withResolvers();
+  const { client, input, actions, signals, errors } = setup(LocalVision, (n) =>
+    n <= 4 ? late.promise : "Scroll down.",
+  );
+  const replies = [];
+  client.done = (text) => replies.push(text);
+  for (let i = 0; i < 5; i++) {
+    if (i) input(10, true);
+    input(13);
+    await tick();
+  }
+  late.resolve("Scroll up.");
+  await tick();
+  assert.equal(signals.length, 4);
+  assert(signals.every((s) => s.aborted));
+  assert.deepEqual(actions, []);
+  assert.equal(replies.length, 1);
+  assert.match(replies[0], /try again/i);
+  input(8, true);
+  input(13);
+  await tick();
+  assert.deepEqual(actions, [{ action: "scroll", dy: 600 }]);
+  assert.deepEqual(errors, []);
+  client.close();
+});
+
+test("reset for an approval discards queued and still-recording speech", async () => {
+  const part = Promise.withResolvers();
+  const { client, input, actions, signals, errors } = setup(
+    CustomGateway,
+    () => part.promise,
+  );
+  input(13);
+  await tick();
+  input(8, true);
+  client.speech.reset();
+  part.resolve("Scroll down.");
+  input(13);
+  await tick();
+  assert.equal(signals.length, 1);
+  assert(signals[0].aborted);
+  assert.deepEqual(actions, []);
+  assert.deepEqual(errors, []);
+  client.close();
+});

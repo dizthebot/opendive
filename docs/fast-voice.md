@@ -61,7 +61,13 @@ Setup builds whisper.cpp and downloads the multilingual `base` weights (148 MB).
 
 The [speech detector](../app/speech.js) works in 20 ms blocks. On the local speech path it needs 13 quiet blocks to end a command. Six blocks in, it can start Whisper. That gives transcription **140 ms** to run while the detector waits for the rest of the pause.
 
-If you keep talking, OpenDive discards that early attempt. It tries at most twice per utterance, only on clips up to three seconds long. Stop cancels pending work. Once the pause ends, a [recognized command](commands.md) goes straight to the desktop controller. Anything else takes the model route. Whisper can still mishear a command, so stay at the keyboard.
+If you resume speaking **before 260 ms**, OpenDive discards the early transcript and keeps recording the same clip. It tries early transcription at most twice per clip, only on clips up to three seconds long.
+
+**A breath can split a sentence.** If the next phrase starts while Whisper is still transcribing the first clip, OpenDive combines up to four clips in order. For example, “Draft a reply” and “for Friday” reach the model as one request. There is no extra waiting period for short commands. Once a shortcut or model request starts, new speech interrupts it as usual. This cannot undo input already sent to an app.
+
+If a segment is blank or the sentence exceeds the four-clip limit, repeat the whole command. Stop, a typed request or an approval prompt clears pending speech. This behavior applies to local transcription, including Whisper with ChatGPT. Live audio services handle speech separately.
+
+A [recognized command](commands.md) goes straight to the desktop controller. Anything else takes the model route. Whisper can still mishear a command, so stay at the keyboard.
 
 [OpenAI’s Skydive](https://openai.com/index/meet-skydive/) streams voice and screen video while it acts. In OpenDive, [Gemini Live](../app/gemini.js) comes closest. The microphone stays live, background samples go out about once a second when the screen changes, and tool feedback can include a fresh image. The [ChatGPT route](../app/codex.js) uses a screenshot when the model needs one. A change between samples can cost time. The local scrolling shortcut avoids that wait entirely.
 

@@ -740,6 +740,8 @@ const guard = new Guard({
       globalKeys: !driver.gnome,
       onVisible: (visible) => {
         if (visible) {
+          // A pending local sentence must never cross an approval boundary.
+          if (live?.speech?.recognize) live.speech.reset();
           replies.cancel();
           visuals?.clearCaption();
         }

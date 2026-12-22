@@ -86,16 +86,17 @@ class ChatCompletions {
   async ask(text, audio, pending, revision) {
     if (this.closed) return;
     this.turn?.abort();
+    if (!audio && this.speech.recognize) this.speech.reset();
     const { label } = this.constructor;
     const endpoint = this.constructor.endpoint ?? this.endpoint;
-    const turn = pending?.controller ?? new AbortController();
+    const turn = new AbortController();
     this.turn = turn;
     try {
       if (audio && this.speech.recognize) {
         this.arm();
         this.status("Transcribing locally…");
-        text = await this.speech.transcript(audio, turn.signal, pending);
-        if (turn.signal.aborted) return;
+        text = await this.speech.transcript(audio, pending);
+        if (turn.signal.aborted || text === null) return;
         if (!text) return noTranscript(this);
         this.partial?.(text);
         if (revision) text = revision(text);
