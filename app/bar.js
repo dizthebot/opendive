@@ -94,8 +94,9 @@ playback.change = (active) => {
   refresh();
 };
 playback.unavailable = () => {
-  $("voiceNotice").textContent =
-    "Voice unavailable. Check your reply engine in Connection.";
+  $("voiceNotice").textContent = tr(
+    "Voice unavailable. Check your reply engine in Connection.",
+  );
   $("voiceNotice").hidden = false;
 };
 $("muteReply").onclick = () => {
@@ -113,7 +114,7 @@ function foldBar(value) {
   folded = value;
   $("command").classList.toggle("folded", value);
   $("fold").setAttribute("aria-expanded", String(!value));
-  $("fold").title = value ? "Expand bar" : "Minimize bar";
+  $("fold").title = value ? tr("Expand bar") : tr("Minimize bar");
   $("fold").setAttribute("aria-label", $("fold").title);
   $("expandBar").hidden = !value;
   input.hidden = value;
@@ -145,7 +146,9 @@ function refresh() {
   $("stop").hidden = !busy && !voice && !playback.active;
   $("micToggle").hidden = !voice;
   $("micToggle").classList.toggle("muted", muted);
-  $("micToggle").title = muted ? "Unmute microphone" : "Mute microphone";
+  $("micToggle").title = muted
+    ? tr("Unmute microphone")
+    : tr("Mute microphone");
   $("micToggle").setAttribute("aria-label", $("micToggle").title);
   $("micToggle").setAttribute("aria-pressed", String(muted));
   $("sun").classList.toggle("listening", voice && !muted && !playback.reading);
@@ -154,7 +157,7 @@ function refresh() {
   $("sharing").hidden = !voice;
   $("activeModel").hidden = voice;
   if (voice && workScope) {
-    $("sharingMode").textContent = "Window tools";
+    $("sharingMode").textContent = tr("Window tools");
   } else if (voice) {
     const live =
       prefs?.liveVideo ||
@@ -164,23 +167,26 @@ function refresh() {
   }
   if (voice && prefs) {
     const provider = prefs.provider;
-    const mode = modelMode({
-      provider,
-      live: !!prefs.liveModels?.[provider],
-      whisper: transcribed,
-      voice: true,
-      driver: prefs.driverAvailable,
-      replies: prefs.speakReplies,
-      reader: prefs.readers?.[provider],
-      bound: !!workScope,
-      known: ![
-        "custom",
-        "trustedrouter",
-        "openrouter",
-        "deepseek",
-        "vercel",
-      ].includes(provider),
-    });
+    const mode = modelMode(
+      {
+        provider,
+        live: !!prefs.liveModels?.[provider],
+        whisper: transcribed,
+        voice: true,
+        driver: prefs.driverAvailable,
+        replies: prefs.speakReplies,
+        reader: prefs.readers?.[provider],
+        bound: !!workScope,
+        known: ![
+          "custom",
+          "trustedrouter",
+          "openrouter",
+          "deepseek",
+          "vercel",
+        ].includes(provider),
+      },
+      tr,
+    );
     $("sharing").title = [workScope || $("activeModel").textContent, mode].join(
       " · ",
     );
@@ -191,13 +197,13 @@ function refresh() {
   }
   $("state").textContent = playback.active
     ? playback.pending
-      ? "Preparing voice…"
-      : "Speaking"
+      ? tr("Preparing voice…")
+      : tr("Speaking")
     : busy
       ? (voice && voicePhase) || wording?.working || tr("Working")
       : voice
         ? muted
-          ? "Mic off"
+          ? tr("Mic off")
           : audioReady
             ? wording?.listening || tr("Listening")
             : tr("Starting mic…")
@@ -205,10 +211,14 @@ function refresh() {
   $("compactText").textContent = voice
     ? $("sharingMode").textContent
     : $("state").textContent ||
-      (text ? "Resume typing" : previousReply ? "Answer ready" : "OpenDive");
+      (text
+        ? tr("Resume typing")
+        : previousReply
+          ? tr("Answer ready")
+          : "OpenDive");
   $("expandBar").title = voice
-    ? $("sharing").title + " · Expand bar"
-    : "Expand bar";
+    ? $("sharing").title + " · " + tr("Expand bar")
+    : tr("Expand bar");
   $("identity").classList.toggle("listening", voice);
   syncResponse();
   companion.paint();
@@ -699,7 +709,7 @@ dive.on("ui", async (name, data) => {
           playback.play(data);
         } catch {
           playback.stop();
-          status("Audio unavailable. Check your output device.");
+          status(tr("Audio unavailable. Check your output device."));
         }
       break;
     case "progress":
@@ -721,7 +731,7 @@ dive.on("ui", async (name, data) => {
       if (data) {
         if (folded) foldBar(false);
         input.focus();
-        input.placeholder = "What should change?";
+        input.placeholder = tr("What should change?");
       } else preview("");
       break;
     case "review":

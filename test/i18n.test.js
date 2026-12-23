@@ -1,6 +1,16 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { language, translate, translateDocument } = require("../app/i18n");
+const fs = require("node:fs");
+const path = require("node:path");
+const parse5 = require("parse5");
+const {
+  language,
+  uiLanguageCode,
+  resolveLocale,
+  messagesFor,
+  translate,
+  translateDocument,
+} = require("../app/i18n");
 
 test("Korean regional variants select Korean and unsupported UI locales fall back to English", () => {
   for (const locale of ["ko", "ko-KR", "ko_KR", "KO-kp"])
@@ -191,4 +201,170 @@ test("launch-at-login preferences are localized without changing the English cop
       copy,
       locale,
     );
+});
+
+test("French locale detection and explicit UI language overrides resolve predictably", () => {
+  for (const locale of ["fr", "fr-FR", "fr_CA", "FR"])
+    assert.equal(language(locale), "fr");
+  assert.equal(uiLanguageCode("zh-Hans"), "zh-Hans");
+  assert.equal(uiLanguageCode("unknown"), "auto");
+  assert.equal(resolveLocale("auto", "zh-CN"), "zh-Hans");
+  assert.equal(resolveLocale("auto", "fr-FR"), "fr");
+  assert.equal(resolveLocale("en", "zh-CN"), "en");
+  assert.equal(resolveLocale("zh-Hans", "en-US"), "zh-Hans");
+  assert.equal(messagesFor("en"), null);
+  assert.ok(messagesFor("zh-Hans"));
+  assert.ok(messagesFor("fr"));
+});
+
+test("translateDocument supports live switching between languages and back to English", () => {
+  const label = {
+    data: "  Settings\n",
+    parentElement: { closest: () => null },
+  };
+  const dynamic = { data: "OpenDive", parentElement: { closest: () => null } };
+  const attrs = new Map([["title", "Settings"]]);
+  const element = {
+    hasAttribute: (name) => attrs.has(name),
+    setAttribute: (name, value) => attrs.set(name, value),
+    getAttribute: (name) => attrs.get(name),
+  };
+  const doc = {
+    documentElement: {},
+    body: {},
+    createTreeWalker: () => {
+      const nodes = [label, dynamic];
+      return { nextNode: () => nodes.shift() };
+    },
+    querySelectorAll: () => [element],
+  };
+  translateDocument(doc, "zh-Hans");
+  assert.equal(label.data, "设置");
+  assert.equal(attrs.get("title"), "设置");
+  // Simulate a script replacing a node with dynamic text.
+  dynamic.data = "OpenDive 1.11.6";
+  translateDocument(doc, "fr");
+  assert.equal(label.data, "Réglages");
+  assert.equal(attrs.get("title"), "Réglages");
+  assert.equal(dynamic.data, "OpenDive 1.11.6");
+  translateDocument(doc, "en");
+  assert.equal(label.data, "  Settings\n");
+  assert.equal(attrs.get("title"), "Settings");
+  assert.equal(dynamic.data, "OpenDive 1.11.6");
+});
+
+test("all locale catalogs share identical keys and preserve interpolation placeholders", () => {
+  const locales = ["zh-Hans", "zh-Hant", "ko", "fr"];
+  const dicts = Object.fromEntries(
+    locales.map((code) => [code, messagesFor(code)]),
+  );
+  const reference = Object.keys(dicts["zh-Hans"]).sort();
+  for (const code of locales) {
+    assert.deepEqual(
+      Object.keys(dicts[code]).sort(),
+      reference,
+      `${code} keys should match zh-Hans`,
+    );
+    for (const [key, value] of Object.entries(dicts[code])) {
+      assert.equal(typeof value, "string", `${code}:${key}`);
+      assert.ok(value.length > 0, `${code}:${key} should not be empty`);
+      const expectedTokens = [...key.matchAll(/\{([a-z]+)\}/g)]
+        .map((m) => m[1])
+        .sort();
+      const actualTokens = [...value.matchAll(/\{([a-z]+)\}/g)]
+        .map((m) => m[1])
+        .sort();
+      assert.deepEqual(
+        actualTokens,
+        expectedTokens,
+        `${code}:${key} placeholder mismatch`,
+      );
+    }
+  }
+});
+
+test("all static HTML strings and tr() literals have translations in every locale", () => {
+  const zhHans = messagesFor("zh-Hans");
+  const skipHtml = new Set([
+    "OpenDive",
+    "OpenDive · Cua Driver",
+    "Cua Driver",
+    "Gemini Live · Google AI Studio",
+    "Live Realtime · OpenRouter",
+    "OpenAI API · Realtime",
+    "OpenRouter API",
+    "TrustedRouter API",
+    "Vercel AI Gateway",
+    "DeepSeek API",
+    "MonstarX Studio",
+    "Ollama",
+    "Gemini 3.8 Flash-Lite TTS",
+    "Gemini 3.8 Flash TTS",
+    "GPT Realtime 2.1 Mini",
+    "GPT Realtime 2.1",
+    "https://gateway.example.com/v1",
+    "sk-…",
+    "English",
+    "Français",
+  ]);
+  const missing = [];
+  for (const rel of ["../app/bar.html", "../app/studio.html"]) {
+    const file = path.join(__dirname, rel);
+    const doc = parse5.parse(fs.readFileSync(file, "utf8"));
+    const walk = (node, skip) => {
+      if (["script", "style", "code"].includes(node.nodeName)) skip = true;
+      if (node.nodeName === "#text" && !skip) {
+        const key = node.value.trim().replace(/\s+/g, " ");
+        if (
+          key &&
+          /[A-Za-z]/.test(key) &&
+          !skipHtml.has(key) &&
+          !Object.hasOwn(zhHans, key)
+        )
+          missing.push(`${rel}: ${key}`);
+      }
+      if (node.attrs && !skip) {
+        for (const attr of node.attrs) {
+          if (
+            ["title", "aria-label", "placeholder", "label"].includes(attr.name)
+          ) {
+            const key = attr.value;
+            if (
+              key &&
+              /[A-Za-z]/.test(key) &&
+              !skipHtml.has(key) &&
+              !Object.hasOwn(zhHans, key)
+            )
+              missing.push(`${rel} [${attr.name}]: ${key}`);
+          }
+        }
+      }
+      if (node.childNodes)
+        for (const child of node.childNodes) walk(child, skip);
+    };
+    walk(doc, false);
+  }
+  const appDir = path.join(__dirname, "../app");
+  const walkJs = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walkJs(full);
+      else if (entry.name.endsWith(".js") && entry.name !== "i18n.js") {
+        const src = fs.readFileSync(full, "utf8");
+        const re = /\b(?:this\.)?tr\(\s*(["'])((?:\\.|(?!\1).)*)\1/g;
+        let m;
+        while ((m = re.exec(src))) {
+          const key = m[2];
+          if (/[A-Za-z]/.test(key) && !Object.hasOwn(zhHans, key))
+            missing.push(`${path.relative(appDir, full)}: ${key}`);
+        }
+      }
+    }
+  };
+  walkJs(appDir);
+  assert.deepEqual(
+    missing,
+    [],
+    "Missing localized strings:\n" + missing.join("\n"),
+  );
 });

@@ -9,62 +9,65 @@ function providerScope(provider, model) {
 }
 
 // Describe the current route. Never probe a device or enable sharing here.
-function modelMode({
-  provider,
-  live,
-  whisper,
-  voice,
-  driver,
-  replies,
-  reader,
-  bound,
-  known,
-  mic,
-  screenAccess,
-}) {
+function modelMode(
+  {
+    provider,
+    live,
+    whisper,
+    voice,
+    driver,
+    replies,
+    reader,
+    bound,
+    known,
+    mic,
+    screenAccess,
+  },
+  t = (s, v) => (v ? s.replace(/\{([a-z]+)\}/g, (_, k) => String(v[k])) : s),
+) {
   const local = ["ollama", "studio", "minicpm"].includes(provider);
   const readOnly = provider === "minicpm";
   const streamed = live || readOnly || provider === "api";
   const input = ["restricted", "settings"].includes(mic)
-    ? "Microphone blocked"
+    ? t("Microphone blocked")
     : voice === false
       ? whisper
-        ? "Text only (local Whisper unavailable)"
-        : "Text only"
+        ? t("Text only (local Whisper unavailable)")
+        : t("Text only")
       : whisper
-        ? "Local Whisper transcript"
+        ? t("Local Whisper transcript")
         : streamed
-          ? "Streaming microphone"
+          ? t("Streaming microphone")
           : voice === true
-            ? "Audio clips"
-            : "Audio support unknown";
+            ? t("Audio clips")
+            : t("Audio support unknown");
   const screen = bound
-    ? "Selected window only"
+    ? t("Selected window only")
     : screenAccess === "restricted"
-      ? "Screen blocked"
+      ? t("Screen blocked")
       : readOnly
-        ? "Local screen every second"
+        ? t("Local screen every second")
         : live
-          ? "Live screen (adaptive, up to 1 background image/s)"
+          ? t("Live screen (adaptive, up to 1 background image/s)")
           : known
-            ? "Screen snapshots"
-            : "Screen support unverified";
+            ? t("Screen snapshots")
+            : t("Screen support unverified");
   const actions = readOnly
-    ? "Read-only"
+    ? t("Read-only")
     : !driver
-      ? "Cua unavailable"
+      ? t("Cua unavailable")
       : local
-        ? "Local action plans"
+        ? t("Local action plans")
         : !known
-          ? "Tool support unverified"
-          : "Direct Cua tools";
+          ? t("Tool support unverified")
+          : t("Direct Cua tools");
   const output = !replies
-    ? "Speech off"
+    ? t("Speech off")
     : streamed && !readOnly
-      ? "Live voice"
+      ? t("Live voice")
       : reader && reader !== "system"
-        ? "Reader " + reader
-        : "System voice";
+        ? t("Reader {reader}", { reader })
+        : t("System voice");
   return [input, screen, actions, output].join(" · ");
 }
 const reviewHints = {

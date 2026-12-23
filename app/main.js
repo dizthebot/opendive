@@ -126,7 +126,14 @@ const {
   pauseReason,
   waitForObservation,
 } = require("./input-guard");
-const { language, translate } = require("./i18n");
+const {
+  uiLocales,
+  uiLanguageCode,
+  resolveLocale,
+  messagesFor,
+  translate,
+} = require("./i18n");
+let systemLocale = "en";
 let locale = "en";
 const tr = (text, values) => translate(locale, text, values);
 let visibility;
@@ -219,7 +226,9 @@ const cua = new Cua(
 const web = require("./browser");
 const browserAccess = new web.Access(cua, () =>
   status(
-    "Connecting… If the browser is waiting for debugging permission, choose Allow or Cancel there.",
+    tr(
+      "Connecting… If the browser is waiting for debugging permission, choose Allow or Cancel there.",
+    ),
   ),
 );
 let temporaryBrowser, preparingBrowser;
@@ -233,6 +242,7 @@ const studio = require("./studio-main")(
     !!preparingBrowser ||
     simulation ||
     guide,
+  () => ({ locale, messages: messagesFor(locale), tr }),
 );
 setupHandler("studio", (event) => {
   if (
@@ -241,9 +251,9 @@ setupHandler("studio", (event) => {
   )
     throw Error("Invalid sender");
   if (targetWindow)
-    throw Error("Exit background mode before using manual tools.");
-  if (simulation) throw Error("Exit simulation before using manual tools.");
-  if (guide) throw Error("Exit Guide before using manual tools.");
+    throw Error(tr("Exit background mode before using manual tools."));
+  if (simulation) throw Error(tr("Exit simulation before using manual tools."));
+  if (guide) throw Error(tr("Exit Guide before using manual tools."));
   studio.open();
 });
 let config = {},
@@ -959,6 +969,23 @@ setupHandler("startAtLogin", (_, enabled) => {
   login.set(enabled);
   return login.enabled();
 });
+setupHandler("uiLanguage", (_, value) => {
+  if (typeof value !== "string" || !uiLocales.includes(value))
+    throw Error("Unknown interface language.");
+  const next = { ...config, uiLanguage: value };
+  fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
+  config = next;
+  locale = resolveLocale(config.uiLanguage, systemLocale);
+  trayMenu = null;
+  trayStatus = null;
+  refreshTray();
+  studio.refreshLanguage();
+  return {
+    uiLanguage: uiLanguageCode(config.uiLanguage),
+    locale,
+    messages: messagesFor(locale),
+  };
+});
 setupHandler("automaticUpdates", (_, enabled) => {
   const next = { ...config, automaticUpdates: enabled === true };
   fs.writeFileSync(configPath, JSON.stringify(next), { mode: 0o600 });
@@ -969,7 +996,9 @@ function settings() {
   if (waylandOnly)
     return {
       wayland: true,
+      uiLanguage: uiLanguageCode(config.uiLanguage),
       locale,
+      messages: messagesFor(locale),
       language: languageCode(config.language),
       languages: languageCatalog(),
     };
@@ -981,7 +1010,9 @@ function settings() {
     windowsStore: !!process.windowsStore,
     automaticUpdates: !!config.automaticUpdates,
     provider: provider(),
+    uiLanguage: uiLanguageCode(config.uiLanguage),
     locale,
+    messages: messagesFor(locale),
     fallbackProvider: availableKey(config, providerEnv) || "gemini",
     defaults,
     models: modelSettings(config, providerEnv),
@@ -1199,7 +1230,7 @@ function refreshTray() {
     },
     { type: "separator" },
     {
-      label: "Privacy / Confidentialité · Report AI content",
+      label: tr("Privacy · Report AI content"),
       click: () =>
         shell.openExternal("https://elreco.github.io/opendive/privacy/"),
     },
@@ -3136,13 +3167,13 @@ ipcMain.on("insertReply", (event, text) => {
   return submit(event, text, undefined, true);
 });
 async function submit(event, input, previous, inserting = false, reference) {
-  if (preparingBrowser) return status("Opening temporary browser…");
+  if (preparingBrowser) return status(tr("Opening temporary browser…"));
   if (journal.active?.provider === "mcp") stop();
   if (typeof input !== "string" || !input.trim()) return;
   if (editing && editing.provider === provider() && !isWorkflow(input)) {
     input = revise(editing.goal, input, editing.steps);
   }
-  if (studio.running()) return status("Apps & tools is busy.");
+  if (studio.running()) return status(tr("Apps & tools is busy."));
   if (waylandOnly) return waylandCommand(event, input);
   const command =
     previous || inserting
@@ -3458,7 +3489,8 @@ if (relaunch) {
 else
   app.whenReady().then(() => {
     startedAtLogin = login.launchedAtLogin();
-    locale = language(app.getPreferredSystemLanguages()[0] || app.getLocale());
+    systemLocale = app.getPreferredSystemLanguages()[0] || app.getLocale();
+    locale = resolveLocale("auto", systemLocale);
     configPath = path.join(app.getPath("userData"), "preferences.json");
     if (driver.gnome) {
       const file = path.join(app.getPath("userData"), "gnome-session");
@@ -3481,11 +3513,14 @@ else
       try {
         const saved = JSON.parse(fs.readFileSync(configPath, "utf8"));
         if (saved && typeof saved === "object")
-          config = waylandOnly ? { language: saved.language } : saved;
+          config = waylandOnly
+            ? { language: saved.language, uiLanguage: saved.uiLanguage }
+            : saved;
       } catch {
         console.warn("Could not read preferences. Using defaults.");
       }
     }
+    locale = resolveLocale(config.uiLanguage, systemLocale);
     session.defaultSession.setDisplayMediaRequestHandler((req, callback) => {
       if (
         waylandOnly ||

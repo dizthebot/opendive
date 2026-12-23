@@ -6,10 +6,22 @@ const links = {
   themes:
     "https://github.com/trycua/cua/blob/cua-driver-rs-v0.82.1/libs/cua-driver/docs/cursor-themes.md",
 };
-function studio(cua, active) {
+function studio(
+  cua,
+  active,
+  getI18n = () => ({
+    locale: "en",
+    messages: null,
+    tr: (text, values = {}) =>
+      text.replace(/\{([a-z]+)\}/g, (token, key) =>
+        Object.hasOwn(values, key) ? String(values[key]) : token,
+      ),
+  }),
+) {
   let win,
     apps = [],
     operation;
+  const tr = (text, values) => getI18n().tr(text, values);
   const trusted = (e) =>
     win &&
     !win.isDestroyed() &&
@@ -17,6 +29,10 @@ function studio(cua, active) {
     e.senderFrame === win.webContents.mainFrame;
   ipcMain.handle("studio:request", async (e, command, value) => {
     if (!trusted(e)) throw Error("Invalid sender");
+    if (command === "i18n") {
+      const { locale, messages } = getI18n();
+      return { locale, messages };
+    }
     if (command === "help" && Object.hasOwn(links, value))
       return shell.openExternal(links[value]);
     if (command === "cancel") {
@@ -24,7 +40,7 @@ function studio(cua, active) {
       return;
     }
     if (operation || active())
-      throw Error("Stop the current action or voice session first.");
+      throw Error(tr("Stop the current action or voice session first."));
     const owner = win;
     const controller = (operation = new AbortController());
     const signal = controller.signal;
@@ -60,7 +76,7 @@ function studio(cua, active) {
       if (command === "launch" && Number.isInteger(value) && apps[value]) {
         const app = apps[value];
         const res = await cua.launch(app, signal);
-        return res.summary || "Launch requested.";
+        return res.summary || tr("Launch requested.");
       }
       if (
         command !== "run" ||
@@ -68,26 +84,29 @@ function studio(cua, active) {
         typeof value.args !== "string" ||
         value.args.length > 100000
       )
-        throw Error("Invalid tool request");
+        throw Error(tr("Invalid tool request"));
       const args = JSON.parse(value.args);
       if (!args || Array.isArray(args) || typeof args !== "object")
-        throw Error("Expected an object");
+        throw Error(tr("Expected an object"));
       const name = value.name;
       const { response } = await dialog.showMessageBox(owner, {
         type: "question",
         title: "OpenDive · Cua Driver",
-        message: "Run " + name + " on this computer?",
+        message: tr("Run {name} on this computer?", { name }),
         detail:
-          "The driver can read data and change apps or files. Only run arguments you understand.\n\n" +
+          tr(
+            "The driver can read data and change apps or files. Only run arguments you understand.",
+          ) +
+          "\n\n" +
           JSON.stringify(args, null, 2),
-        buttons: ["Cancel", "Run once"],
+        buttons: [tr("Cancel"), tr("Run once")],
         cancelId: 0,
         defaultId: 0,
         noLink: true,
       });
-      if (response !== 1) return { text: "Cancelled." };
+      if (response !== 1) return { text: tr("Cancelled.") };
       signal.throwIfAborted();
-      if (active()) throw Error("Another action is running");
+      if (active()) throw Error(tr("Another action is running"));
       const r = await cua.call(name, args, signal, true);
       if (
         name === "end_session" &&
@@ -118,6 +137,12 @@ function studio(cua, active) {
   return {
     running: () => !!operation,
     cancel: () => operation?.abort(),
+    refreshLanguage() {
+      if (!win || win.isDestroyed()) return;
+      const { locale, messages } = getI18n();
+      win.setTitle(tr("OpenDive · Apps & tools"));
+      win.webContents.send("studio:i18n", { locale, messages });
+    },
     open() {
       if (win && !win.isDestroyed()) {
         win.show();
@@ -141,7 +166,7 @@ function studio(cua, active) {
               },
             }),
         autoHideMenuBar: true,
-        title: "OpenDive · Apps & tools",
+        title: tr("OpenDive · Apps & tools"),
         icon: path.join(__dirname, "../assets/icon.png"),
         webPreferences: {
           preload: path.join(__dirname, "studio-preload.js"),

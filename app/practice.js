@@ -1,33 +1,38 @@
 // This exercise only advances local UI state. It has no desktop, model,
 // microphone or screen connection, including when a real provider is selected.
 const practiceDemo = (() => {
-  function disclosure(provider, live, fr, model = "") {
-    const text = (en, french) => (fr ? french : en);
+  const i18n = typeof require === "function" ? require("./i18n") : null;
+  function localize(locale, text, values = {}) {
+    if (typeof tr === "function" && locale == null) return tr(text, values);
+    if (i18n) return i18n.translate(locale, text, values);
+    if (typeof translate === "function") return translate(locale, text, values);
+    return text.replace(/\{([a-z]+)\}/g, (token, key) =>
+      Object.hasOwn(values, key) ? String(values[key]) : token,
+    );
+  }
+  function disclosure(provider, live, localeOrFr, model = "") {
+    const locale =
+      typeof localeOrFr === "boolean" ? (localeOrFr ? "fr" : "en") : localeOrFr;
+    const t = (text, values) => localize(locale, text, values);
     if (provider === "chatgpt" && live)
-      return text(
+      return t(
         "GPT-Live streams your mic and main screen to OpenAI. Mute keeps video on. Stop ends sharing. API charges apply.",
-        "GPT-Live transmet le micro et l’écran principal à OpenAI. Couper le micro garde la vidéo active. Arrêtez la session pour couper le partage. API payante.",
       );
     if (["studio", "ollama", "minicpm"].includes(provider))
-      return text(
+      return t(
         "Local models can process requests on this device. Check that your server uses a local model before sharing your screen.",
-        "Un modèle local peut traiter vos demandes ici. Vérifiez que le serveur utilise un modèle local avant de partager l’écran.",
       );
     const service = {
       gemini: "Google",
       routerlive: model.startsWith("openai/")
-        ? text("OpenRouter and OpenAI", "OpenRouter et OpenAI")
-        : text("OpenRouter and Google", "OpenRouter et Google"),
+        ? t("OpenRouter and OpenAI")
+        : t("OpenRouter and Google"),
       api: "OpenAI",
     }[provider];
     if (service)
-      return text(
-        "Live voice shares microphone audio and screen images with " +
-          service +
-          ". Stop ends sharing.",
-        "En mode vocal, le son et les images de l’écran sont transmis à " +
-          service +
-          ". Arrêtez la session pour couper le partage.",
+      return t(
+        "Live voice shares microphone audio and screen images with {service}. Stop ends sharing.",
+        { service },
       );
     const recipient =
       {
@@ -36,26 +41,22 @@ const practiceDemo = (() => {
         openrouter: "OpenRouter",
         trustedrouter: "TrustedRouter",
         deepseek: "DeepSeek",
-      }[provider] || text("your server", "votre serveur");
-    return text(
-      "Real requests may send text, screen images or audio to " +
-        recipient +
-        " and its model providers.",
-      "Les demandes réelles peuvent transmettre du texte, des images de l’écran ou du son à " +
-        recipient +
-        " et aux fournisseurs de modèles.",
+      }[provider] || t("your server");
+    return t(
+      "Real requests may send text, screen images or audio to {recipient} and its model providers.",
+      { recipient },
     );
   }
 
-  function setup(language) {
-    const fr = /^fr(?:-|$)/i.test(
-      !language || language === "auto" ? navigator.language : language,
-    );
-    const t = (en, french) => (fr ? french : en);
+  function setup(locale) {
+    const t = (text, values) =>
+      typeof tr === "function"
+        ? tr(text, values)
+        : localize(locale || "en", text, values);
     const launch = $("tryPractice");
     const dialog = $("practice");
     if (dialog.open) dialog.close();
-    launch.textContent = t("Try an offline demo", "Essayer hors ligne");
+    launch.textContent = t("Try an offline demo");
     launch.onclick = () => {
       dialog.replaceChildren();
       const add = (parent, tag, label, cls) => {
@@ -67,88 +68,59 @@ const practiceDemo = (() => {
         return node;
       };
       const heading = add(dialog, "div", "", "row");
-      add(heading, "strong", t("Offline practice", "Exercice hors ligne")).id =
-        "practiceTitle";
+      add(heading, "strong", t("Offline practice")).id = "practiceTitle";
       const close = add(heading, "button", "×");
-      close.setAttribute("aria-label", t("Close", "Fermer"));
+      close.setAttribute("aria-label", t("Close"));
       add(
         dialog,
         "p",
-        t(
-          "Scripted example. No key, microphone or screen access.",
-          "Exemple simulé, sans clé ni accès au micro ou à l’écran.",
-        ),
+        t("Scripted example. No key, microphone or screen access."),
       );
       const modes = add(dialog, "div", "", "practiceModes");
       modes.setAttribute("role", "group");
-      modes.setAttribute(
-        "aria-label",
-        t("Practice mode", "Mode de démonstration"),
-      );
+      modes.setAttribute("aria-label", t("Practice mode"));
       const scene = add(dialog, "div", "", "practiceScene");
       const request = add(scene, "div", "", "practiceRequest");
       const icon = add(request, "img");
       icon.src = "../assets/icon.svg";
       icon.alt = "";
-      add(
-        request,
-        "span",
-        t("“Find Mia in Contacts.”", "« Trouve Mia dans les contacts. »"),
-      );
+      add(request, "span", t("“Find Mia in Contacts.”"));
       const card = add(scene, "div", "", "practiceCard");
-      add(card, "strong", "Contacts");
+      add(card, "strong", t("Contacts"));
       const controls = add(card, "div", "", "practiceControls");
       const field = add(controls, "button");
-      const search = add(controls, "button", t("Search", "Chercher"));
+      const search = add(controls, "button", t("Search"));
       const result = add(card, "div");
       const pointer = add(controls, "div", "", "practicePointer");
       pointer.setAttribute("aria-hidden", "true");
       const caption = add(dialog, "div", "", "practiceCaption");
       caption.setAttribute("role", "status");
       const actions = add(dialog, "div", "", "row");
-      add(actions, "kbd", t("Esc to stop", "Échap pour arrêter"));
+      add(actions, "kbd", t("Esc to stop"));
       const run = add(actions, "button", "", "primary");
       const privacy = add(dialog, "p", "", "practiceDisclosure");
-      add(privacy, "strong", t("Outside this demo", "Hors de cette démo"));
+      add(privacy, "strong", t("Outside this demo"));
       add(
         privacy,
         "span",
         disclosure(
           $("provider").value,
           $("liveVideo").checked,
-          fr,
+          typeof tr === "function" ? null : locale || "en",
           $("modelList")?.value,
         ),
       );
 
       const options = [
+        [t("Dry run"), t("Preview the steps without changing anything.")],
+        [t("Background"), t("Look up Mia in the selected window only.")],
         [
-          t("Dry run", "Simulation"),
-          t(
-            "Preview the steps without changing anything.",
-            "Prévisualisez les étapes sans rien changer.",
-          ),
+          t("Drive"),
+          t("Drive uses your real pointer. Here it stays inside the demo."),
         ],
         [
-          t("Background", "Arrière-plan"),
-          t(
-            "Look up Mia in the selected window only.",
-            "La recherche reste dans la fenêtre choisie.",
-          ),
-        ],
-        [
-          t("Drive", "Pilotage"),
-          t(
-            "Drive uses your real pointer. Here it stays inside the demo.",
-            "Le pilotage utilise votre pointeur. Ici, tout reste dans la démo.",
-          ),
-        ],
-        [
-          "Guide",
-          t(
-            "Follow the pointer and click the highlighted controls yourself.",
-            "Suivez le pointeur et cliquez sur les zones indiquées.",
-          ),
+          t("Guide"),
+          t("Follow the pointer and click the highlighted controls yourself."),
         ],
       ];
       let mode = 1,
@@ -172,18 +144,12 @@ const practiceDemo = (() => {
         buttons.forEach((button, index) =>
           button.setAttribute("aria-pressed", String(index === mode)),
         );
-        run.textContent = active
-          ? t("Stop", "Arrêter")
-          : done
-            ? t("Replay", "Rejouer")
-            : t("Try it", "Essayer");
+        run.textContent = active ? t("Stop") : done ? t("Replay") : t("Try it");
         field.disabled = !guide || step !== 1;
         search.disabled = !guide || step !== 3;
-        field.textContent = !preview && step >= 2 ? "Mia" : t("Name", "Nom");
+        field.textContent = !preview && step >= 2 ? "Mia" : t("Name");
         result.textContent =
-          done && !preview
-            ? "✓  Mia Torres"
-            : t("No search yet", "Aucune recherche");
+          done && !preview ? "✓  Mia Torres" : t("No search yet");
         const target = active && (step === 3 ? search : field);
         scene.dataset.target = !target
           ? "idle"
@@ -192,29 +158,16 @@ const practiceDemo = (() => {
             : "field";
         caption.textContent = [
           options[mode][1],
+          guide ? t("Click Name to fill in Mia.") : t("Locate the name field."),
+          preview ? t("Would type Mia.") : t("Entered Mia."),
           guide
-            ? t(
-                "Click Name to fill in Mia.",
-                "Cliquez sur Nom pour inscrire Mia.",
-              )
-            : t("Locate the name field.", "Repérer le champ Nom."),
-          preview
-            ? t("Would type Mia.", "Le modèle saisirait Mia.")
-            : t("Entered Mia.", "Mia saisi."),
-          guide
-            ? t("Click Search.", "Cliquez sur Chercher.")
+            ? t("Click Search.")
             : preview
-              ? t("Would click Search.", "Le modèle cliquerait sur Chercher.")
-              : t("Search contacts…", "Recherche en cours…"),
+              ? t("Would click Search.")
+              : t("Search contacts…"),
           preview
-            ? t(
-                "Preview complete. No input sent.",
-                "Simulation terminée. Aucune saisie.",
-              )
-            : t(
-                "Found Mia Torres in Contacts.",
-                "Mia Torres a été trouvée dans les contacts.",
-              ),
+            ? t("Preview complete. No input sent.")
+            : t("Found Mia Torres in Contacts."),
         ][step];
         if (!active) return;
         if (guide && step !== 2) target.focus();

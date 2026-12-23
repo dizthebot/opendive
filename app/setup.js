@@ -287,19 +287,22 @@ function refreshVoice() {
     id !== "custom" && choices.some((m) => m.id === modelId() && !m.unverified);
   $("modelPath").textContent = !modelId()
     ? ""
-    : modelMode({
-        provider: id,
-        live: !!live,
-        whisper: usesWhisper(),
-        voice: canSpeak(),
-        mic: prefs.permissions?.mic,
-        screenAccess: prefs.permissions?.screen,
-        driver: prefs.driverAvailable,
-        replies: prefs.speakReplies,
-        reader: prefs.readers?.[id],
-        bound: !!workScope,
-        known,
-      });
+    : modelMode(
+        {
+          provider: id,
+          live: !!live,
+          whisper: usesWhisper(),
+          voice: canSpeak(),
+          mic: prefs.permissions?.mic,
+          screenAccess: prefs.permissions?.screen,
+          driver: prefs.driverAvailable,
+          replies: prefs.speakReplies,
+          reader: prefs.readers?.[id],
+          bound: !!workScope,
+          known,
+        },
+        tr,
+      );
   $("capability").textContent = ["restricted", "settings"].includes(
     prefs.permissions?.mic,
   )
@@ -488,7 +491,7 @@ function updateReplyVoices() {
   const voices =
     globalThis.speechSynthesis?.getVoices().filter((v) => v.localService) || [];
   $("systemVoice").replaceChildren(
-    new Option("Automatic · Match language", ""),
+    new Option(tr("Automatic · Match language"), ""),
     ...voices.map((v) => new Option(v.name + " · " + v.lang, v.voiceURI)),
   );
   $("systemVoice").value = voices.some((v) => v.voiceURI === prefs.systemVoice)
@@ -513,8 +516,8 @@ function updateReplyVoices() {
             name
               ? name[0].toUpperCase() + name.slice(1)
               : live
-                ? "Provider default"
-                : "Kore (default)",
+                ? tr("Provider default")
+                : tr("Kore (default)"),
             name,
           ),
       ),
@@ -523,18 +526,27 @@ function updateReplyVoices() {
     $(key).disabled = !$("speakReplies").checked;
   }
   $("replyHint").textContent = !enabled
-    ? "Replies stay on screen. Voice input is independent."
+    ? tr("Replies stay on screen. Voice input is independent.")
     : !live
       ? target === "system"
         ? voices.length
-          ? "Reads answers locally. For cloud voices, first save a Gemini or OpenAI API key in Connection."
-          : "No on-device voices detected. Install a system speech voice or select a connected engine."
-        : "Sends final reply text to " +
-          (target === "api" ? "OpenAI" : "Google") +
-          " for AI speech. API charges may apply. No microphone or screenshot is sent to this reader."
+          ? tr(
+              "Reads answers locally. For cloud voices, first save a Gemini or OpenAI API key in Connection.",
+            )
+          : tr(
+              "No on-device voices detected. Install a system speech voice or select a connected engine.",
+            )
+        : tr(
+            "Sends final reply text to {provider} for AI speech. API charges may apply. No microphone or screenshot is sent to this reader.",
+            { provider: target === "api" ? "OpenAI" : "Google" },
+          )
       : id === "routerlive"
-        ? "OpenRouter Live uses the provider’s default voice. Audio charges may apply."
-        : "Play AI-generated audio from your selected Live model. Audio charges may apply. Local commands stay silent.";
+        ? tr(
+            "OpenRouter Live uses the provider’s default voice. Audio charges may apply.",
+          )
+        : tr(
+            "Play AI-generated audio from your selected Live model. Audio charges may apply. Local commands stay silent.",
+          );
 }
 globalThis.speechSynthesis?.addEventListener?.("voiceschanged", () => {
   if (prefs && !$("settings").hidden) updateReplyVoices();
@@ -1031,6 +1043,7 @@ async function openSettings(
   refreshActivity();
   $("quit").textContent = tr("Quit OpenDive");
   $("shortcut").textContent = prefs.shortcut;
+  $("uiLanguage").value = prefs.uiLanguage || "auto";
   $("startAtLogin").checked = !!prefs.startAtLogin;
   $("startAtLogin").disabled =
     !prefs.startAtLoginAvailable || !!prefs.startAtLoginError;
@@ -1064,10 +1077,10 @@ async function openSettings(
   $("liveKey").value = "";
   $("liveKey").disabled = !!prefs.credentials.api?.env;
   $("liveKey").placeholder = prefs.credentials.api?.env
-    ? "Using environment key"
+    ? tr("Using environment key")
     : prefs.credentials.api?.saved
-      ? "Using saved key"
-      : "OpenAI API key";
+      ? tr("Using saved key")
+      : tr("OpenAI API key");
   loadLanguages();
   $("preferences").value = prefs.preferences;
   memoryProvider = null;
@@ -1194,7 +1207,7 @@ dive
   .invoke("settings")
   .then(async (saved) => {
     prefs = saved;
-    setUiLanguage(saved.locale);
+    setUiLanguage(saved.locale, saved.messages);
     applyLanguage(saved);
     if (saved.wayland) {
       $("gear").hidden = true;
@@ -1261,6 +1274,53 @@ $("pointerMode").onchange = async () => {
   } catch (e) {
     select.value = prefs.pointerMode;
     warning(message(e));
+  } finally {
+    select.disabled = false;
+  }
+};
+$("uiLanguage").onchange = async () => {
+  const select = $("uiLanguage");
+  select.disabled = true;
+  try {
+    const updated = await dive.invoke("uiLanguage", select.value);
+    prefs.uiLanguage = updated.uiLanguage;
+    prefs.locale = updated.locale;
+    prefs.messages = updated.messages;
+    setUiLanguage(updated.locale, updated.messages);
+    settingsNav.relabel();
+    $("title").textContent = first
+      ? tr("Welcome to OpenDive")
+      : tr("OpenDive settings");
+    $("subtitle").textContent = first
+      ? tr("Choose a connection, then check access.")
+      : tr("Manage your connection and desktop access.");
+    $("quit").textContent = tr("Quit OpenDive");
+    $("driverHint").textContent = tr(
+      prefs.driverAvailable
+        ? "OpenDive uses Cua automatically. No extra setup is needed."
+        : "Cua is unavailable. Open Apps & tools to check the driver.",
+    );
+    $("liveKey").placeholder = prefs.credentials.api?.env
+      ? tr("Using environment key")
+      : prefs.credentials.api?.saved
+        ? tr("Using saved key")
+        : tr("OpenAI API key");
+    loadLanguages();
+    updateLanguage();
+    updateReplyVoices();
+    showReviewHint();
+    refreshVoice();
+    buttons();
+    notesEditor.load(prefs);
+    practiceDemo.setup(prefs.locale);
+    if (prefs.onboarded)
+      displayModel(prefs.provider, prefs.models[prefs.provider]);
+    companion.start();
+    refreshActivity();
+    refresh();
+  } catch (e) {
+    select.value = prefs.uiLanguage || "auto";
+    warning(tr(message(e)));
   } finally {
     select.disabled = false;
   }
