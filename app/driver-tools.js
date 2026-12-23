@@ -39,27 +39,6 @@ const direct = {
     "pid window_id path",
   ],
   get_screen_size: ["Read the physical desktop dimensions.", ""],
-
-  get_browser_state: [
-    "Inspect a connected browser. First bind with pid + window_id. Then read one tab with target_id + tab_id for fresh refs. Never set up a browser automatically.",
-    "pid window_id target_id tab_id",
-  ],
-  browser_click: [
-    "Click one fresh ref in the bound tab. Trusted background input only.",
-    "target_id tab_id ref",
-  ],
-  browser_type: [
-    "Enter text in a fresh editable ref in the bound tab.",
-    "target_id tab_id ref text replace",
-  ],
-  browser_select: [
-    "Select an option in the bound tab by label or value.",
-    "target_id tab_id ref label value",
-  ],
-  browser_navigate: [
-    "Navigate a bound tab to a user-requested public HTTPS URL.",
-    "target_id tab_id url",
-  ],
   list_windows: [
     "Find a window ID and PID for an application. Prefer a known ID.",
     "app pid on_screen_only",
@@ -100,11 +79,11 @@ function editGuidance(tools) {
 function definitions(tools, live = false, bound = false, autoBrowser = false) {
   if (bound === "browser") return require("./browser").definitions(tools, live);
   const result = [];
-  if (autoBrowser && !bound)
+  // Only a scoped browser session can prepare a tab. Desktop control uses
+  // the visible screen even if the driver advertises browser tools.
+  if (autoBrowser === true && !bound)
     result.push(...require("./browser").definitions(tools, live, true));
   for (const [name, [description, keys]] of Object.entries(direct)) {
-    if (autoBrowser && Object.hasOwn(require("./browser").fields, name))
-      continue;
     if (bound && !require("./workspace").actions.includes(name)) continue;
     const schema = tools?.get(name)?.inputSchema;
     if (!schema?.properties) continue;
@@ -217,8 +196,7 @@ function definitions(tools, live = false, bound = false, autoBrowser = false) {
       parameters: {
         type: "object",
         properties,
-        required:
-          name === "browser_click" ? ["target_id", "tab_id", "ref"] : required,
+        required,
       },
     });
   }

@@ -177,6 +177,22 @@ class Journal {
       if (entry.state === "Checking") entry.state = "Skipped";
       if (entry.state === "Dispatching") entry.state = "Unconfirmed";
     }
+    // A reply after navigation says nothing about edits on the page. Describe
+    // what was sent without inferring the user's goal from their words.
+    const navigation = (step) =>
+      ["visit", "browser_navigate"].includes(step.action);
+    const { steps } = this.active;
+    if (
+      status === "Reply received" &&
+      steps.some(
+        (s) => navigation(s) && ["Sent", "Verified"].includes(s.state),
+      ) &&
+      steps.every(
+        (s) =>
+          navigation(s) || s.action === "wait" || observationTool(s.action),
+      )
+    )
+      status = "Navigation only";
     this.active.status = status;
     this.active.elapsed = Date.now() - this.active.at;
     this.active = null;

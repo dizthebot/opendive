@@ -26,7 +26,6 @@ const companion = (() => {
   const locked = () =>
     switching || busy || voice || changing || !$("approval").hidden;
   const time = (ms) => (Math.max(0, ms) / 1000).toFixed(1) + " s";
-  const name = (step) => step.action.replaceAll("_", " ");
   function start() {
     if (!prefs?.onboarded || prefs.wayland) return;
     if (!started) compact = localStorage.getItem("layout") === "compact";
@@ -95,7 +94,10 @@ const companion = (() => {
     const hints = {
       preview: tr("Shows the next actions without sending input."),
       window: tr("Only this window") + " · " + state?.scope,
-      drive: tr("Uses your mouse and keyboard. Esc stops the task."),
+      drive:
+        prefs.autoBrowser && state?.temporarySupport
+          ? tr("Mouse and keyboard · Browser auto-connect on · Esc to stop")
+          : tr("Uses your mouse and keyboard. Esc stops the task."),
       guide: tr("Points out what to do. You control the mouse."),
     };
     label("modeHint", hints[current]);
@@ -155,7 +157,7 @@ const companion = (() => {
     if (active) {
       for (const s of active.steps.slice(-3))
         line(
-          name(s),
+          activityAction(s),
           tr(s.state),
           s.duration == null ? "" : time(s.duration),
           s.state === "Verified",
@@ -163,7 +165,7 @@ const companion = (() => {
       if (!active.steps.length) line(tr("Planning"), active.provider, "");
     } else
       for (const task of entries.slice(0, 2)) {
-        const actions = task.steps.map(name);
+        const actions = task.steps.map(activityAction);
         const text = actions.length
           ? actions[0] +
             (actions.length > 1 ? "  +" + (actions.length - 1) : "")

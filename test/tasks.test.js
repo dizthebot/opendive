@@ -655,3 +655,22 @@ test("verified observations cannot complete a plan with unsent input", () => {
     assert.deepEqual(task.remaining, ["click"], name);
   }
 });
+
+test("history distinguishes navigation alone from edits and retains incomplete outcomes", () => {
+  const journal = new Journal();
+  const finish = (action, status = "Reply received") => {
+    const task = journal.start("api");
+    journal.step({ action: "visit" }).state = "Sent";
+    journal.step({
+      action: "cua",
+      text: JSON.stringify({ tool: "list_windows" }),
+    }).state = "Sent";
+    journal.step({ action }).state = "Sent";
+    journal.end(status);
+    return task.status;
+  };
+  assert.equal(finish("wait"), "Navigation only");
+  assert.equal(finish("drag"), "Reply received");
+  assert.equal(finish("wait", "Check result"), "Check result");
+  assert.equal(finish("wait", "Stopped"), "Stopped");
+});

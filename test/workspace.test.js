@@ -106,7 +106,7 @@ test("browser declarations and trusted delivery are bound to driver capabilities
       },
     ]),
   );
-  const full = definitions(tools);
+  const full = definitions(tools, false, false, true);
   assert.deepEqual(
     definitions(tools, false, true).map((f) => f.name),
     ["get_window_state"],
@@ -120,8 +120,25 @@ test("browser declarations and trusted delivery are bound to driver capabilities
       return {};
     },
   };
-  const call = (s) =>
-    modelTool(driver, s, new AbortController().signal, async () => {});
+  const call = (s, session = true) =>
+    modelTool(
+      driver,
+      s,
+      new AbortController().signal,
+      async () => {},
+      undefined,
+      false,
+      undefined,
+      session ? { access: driver } : undefined,
+    );
+  assert.deepEqual(JSON.parse(await call(step("tools"), false)), [
+    "get_window_state",
+  ]);
+  await assert.rejects(
+    call(step("get_browser_state", { pid: 1, window_id: 42 }), false),
+  );
+  await assert.rejects(call(step("browser_click", args), false));
+  assert.equal(sent.length, 0);
   await call(actions(full, "browser_click", args)[0]);
   assert.deepEqual(sent[0], {
     ...args,

@@ -408,6 +408,17 @@ class Cua {
         },
       );
       signal?.throwIfAborted();
+      // The dedicated browser session handles connection refusals locally.
+      // Keep their structured reason even when MCP also marks a tool error.
+      if (
+        !raw &&
+        this.browserMode &&
+        result.isError &&
+        result.structuredContent?.refusal &&
+        (name === "browser_prepare" ||
+          (this.browserMode === "existing" && name === "get_browser_state"))
+      )
+        return { refusal: result.structuredContent.refusal };
       return raw ? result : unpack(result, name);
     } catch (e) {
       if (client === this.client && (signal?.aborted || e.code === -32001)) {
