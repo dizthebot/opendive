@@ -217,14 +217,23 @@ test("French locale detection and explicit UI language overrides resolve predict
   assert.ok(messagesFor("fr"));
 });
 
-test("translateDocument supports live switching between languages and back to English", () => {
+test("translateDocument supports live switching between languages and ignores runtime data", () => {
   const label = {
     data: "  Settings\n",
     parentElement: { closest: () => null },
   };
-  const dynamic = { data: "OpenDive", parentElement: { closest: () => null } };
+  const dynamic = {
+    data: "OpenDive",
+    parentElement: { closest: () => null },
+  };
+  const skipped = {
+    data: "Ready",
+    parentElement: { closest: (sel) => sel.includes("data-i18n-skip") },
+  };
+  const runtimeNodes = [];
   const attrs = new Map([["title", "Settings"]]);
   const element = {
+    closest: () => null,
     hasAttribute: (name) => attrs.has(name),
     setAttribute: (name, value) => attrs.set(name, value),
     getAttribute: (name) => attrs.get(name),
@@ -233,7 +242,7 @@ test("translateDocument supports live switching between languages and back to En
     documentElement: {},
     body: {},
     createTreeWalker: () => {
-      const nodes = [label, dynamic];
+      const nodes = [label, dynamic, skipped, ...runtimeNodes];
       return { nextNode: () => nodes.shift() };
     },
     querySelectorAll: () => [element],
@@ -241,12 +250,23 @@ test("translateDocument supports live switching between languages and back to En
   translateDocument(doc, "zh-Hans");
   assert.equal(label.data, "设置");
   assert.equal(attrs.get("title"), "设置");
-  // Simulate a script replacing a node with dynamic text.
+  assert.equal(skipped.data, "Ready");
+  // Simulate runtime data added after initial load (e.g., installed app "Cursor"
+  // or driver output "Ready") and a static node overwritten by a script.
   dynamic.data = "OpenDive 1.11.6";
+  const appName = { data: "Cursor", parentElement: { closest: () => null } };
+  const driverOut = { data: "Ready", parentElement: { closest: () => null } };
+  runtimeNodes.push(appName, driverOut);
   translateDocument(doc, "fr");
   assert.equal(label.data, "Réglages");
   assert.equal(attrs.get("title"), "Réglages");
   assert.equal(dynamic.data, "OpenDive 1.11.6");
+  assert.equal(appName.data, "Cursor");
+  assert.equal(driverOut.data, "Ready");
+  translateDocument(doc, "zh-Hans");
+  assert.equal(label.data, "设置");
+  assert.equal(appName.data, "Cursor");
+  assert.equal(driverOut.data, "Ready");
   translateDocument(doc, "en");
   assert.equal(label.data, "  Settings\n");
   assert.equal(attrs.get("title"), "Settings");

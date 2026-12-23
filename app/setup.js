@@ -75,7 +75,7 @@ const canSpeak = () =>
         (["ollama", ...gatewayProviders].includes(selected()) && localSpeech)));
 
 let languageNames;
-function loadLanguages() {
+function loadLanguages(selectedLanguage = prefs.language) {
   languageNames = uiLanguage.startsWith("zh-")
     ? new Intl.DisplayNames(uiLanguage, { type: "language", fallback: "none" })
     : null;
@@ -87,7 +87,7 @@ function loadLanguages() {
       return new Option(text, id);
     }),
   );
-  $("language").value = prefs.language;
+  $("language").value = selectedLanguage;
 }
 
 function updateLanguage() {
@@ -1305,7 +1305,9 @@ $("uiLanguage").onchange = async () => {
       : prefs.credentials.api?.saved
         ? tr("Using saved key")
         : tr("OpenAI API key");
-    loadLanguages();
+    loadLanguages($("language").value);
+    if ($("speed").options[0]?.value === "")
+      $("speed").options[0].textContent = tr("Use Codex settings");
     updateLanguage();
     updateReplyVoices();
     showReviewHint();

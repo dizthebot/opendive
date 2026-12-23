@@ -3,7 +3,8 @@ let catalog,
   apps,
   mode = "overview",
   current,
-  running = false;
+  running = false,
+  localeReady = false;
 const call = window.studio;
 document.body.classList.toggle("mac", window.studioPlatform === "darwin");
 const views = ["overview", "apps", "tools"];
@@ -110,6 +111,7 @@ function lock(flag) {
   $("cancel").hidden = !flag;
 }
 function applyLocale({ locale, messages }) {
+  localeReady = true;
   setUiLanguage(locale, messages);
   document.title = tr("OpenDive · Apps & tools");
   $("search").placeholder =
@@ -166,6 +168,15 @@ async function load(next) {
   $("hint").textContent = "";
   try {
     catalog = await call("catalog");
+    if (catalog?.locale && !localeReady) {
+      localeReady = true;
+      setUiLanguage(catalog.locale, catalog.messages);
+      document.title = tr("OpenDive · Apps & tools");
+      $("search").placeholder =
+        mode === "apps"
+          ? tr("Find an installed application")
+          : tr("Find a tool, e.g. scroll");
+    }
     $("connection").classList.add("online");
     applyCatalogLabels();
     if (mode === "apps") apps = await call("apps");
@@ -225,9 +236,4 @@ $("run").onclick = async () => {
   }
 };
 window.onStudioI18n?.(applyLocale);
-call("i18n")
-  .then((data) => {
-    if (data) applyLocale(data);
-  })
-  .catch(() => {})
-  .finally(() => load(mode));
+load(mode);

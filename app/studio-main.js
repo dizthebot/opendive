@@ -29,10 +29,6 @@ function studio(
     e.senderFrame === win.webContents.mainFrame;
   ipcMain.handle("studio:request", async (e, command, value) => {
     if (!trusted(e)) throw Error("Invalid sender");
-    if (command === "i18n") {
-      const { locale, messages } = getI18n();
-      return { locale, messages };
-    }
     if (command === "help" && Object.hasOwn(links, value))
       return shell.openExternal(links[value]);
     if (command === "cancel") {
@@ -48,7 +44,10 @@ function studio(
       const tools = await cua.connect();
       signal.throwIfAborted();
       if (command === "catalog") {
+        const { locale, messages } = getI18n();
         const result = {
+          locale,
+          messages,
           version: cua.version,
           themeError: cua.themeError,
           platform: process.platform,
@@ -177,6 +176,11 @@ function studio(
       });
       win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
       win.webContents.on("will-navigate", (e) => e.preventDefault());
+      win.webContents.once("did-finish-load", () => {
+        if (!win || win.isDestroyed()) return;
+        const { locale, messages } = getI18n();
+        win.webContents.send("studio:i18n", { locale, messages });
+      });
       win.once("ready-to-show", () => win?.show());
       win.once("closed", () => {
         operation?.abort();

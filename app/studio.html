@@ -70,27 +70,32 @@
       /><small id="count"></small>
     </div>
     <main hidden>
-      <aside id="items"></aside>
+      <aside id="items" data-i18n-skip></aside>
       <article id="detail">
-        <h2 id="heading"></h2>
-        <p id="desc"></p>
+        <h2 id="heading" data-i18n-skip></h2>
+        <p id="desc" data-i18n-skip></p>
         <div id="tool" hidden>
           <details>
             <summary>Parameter reference</summary>
-            <pre id="schema"></pre>
+            <pre id="schema" data-i18n-skip></pre>
           </details>
           <label for="args">Arguments · JSON</label
-          ><textarea id="args" rows="3" spellcheck="false"></textarea>
+          ><textarea
+            id="args"
+            rows="3"
+            spellcheck="false"
+            data-i18n-skip
+          ></textarea>
           <p>
             Review the arguments before running. Some tools can modify files,
             control apps or use the network.
           </p>
         </div>
         <button id="run" hidden>Run once</button>
-        <div id="output"></div>
+        <div id="output" data-i18n-skip></div>
       </article>
     </main>
-    <div role="status" id="status"></div>
+    <div role="status" id="status" data-i18n-skip></div>
     <footer>
       <span>Results stay out of chat</span>
       <button data-help="themes">Cursor themes ↗</button>

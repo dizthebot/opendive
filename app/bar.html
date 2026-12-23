@@ -161,7 +161,7 @@
               ×
             </button>
           </div>
-          <div id="windowChoices"></div>
+          <div id="windowChoices" data-i18n-skip></div>
           <button id="newBrowser" type="button">Open temporary browser</button>
         </div>
       </section>
@@ -171,10 +171,16 @@
       </div>
       <div id="approval" role="status" hidden>Waiting for approval</div>
       <section id="response" hidden>
-        <div id="resultNotice" role="status" hidden></div>
-        <div role="status" id="answer" tabindex="-1" dir="auto"></div>
+        <div id="resultNotice" role="status" hidden data-i18n-skip></div>
+        <div
+          role="status"
+          id="answer"
+          tabindex="-1"
+          dir="auto"
+          data-i18n-skip
+        ></div>
         <button id="continueTask" type="button" hidden>Continue</button>
-        <div id="voiceNotice" role="status" hidden></div>
+        <div id="voiceNotice" role="status" hidden data-i18n-skip></div>
         <button id="dismiss" title="Dismiss">×</button>
         <div id="replyTools" class="companionOnly">
           <button id="copyReply" type="button">Copy</button>
@@ -190,7 +196,7 @@
           <strong id="sessionTitle">Recent</strong><span id="elapsed"></span
           ><button type="button" id="openHistory">History</button>
         </div>
-        <ol id="stepFeed"></ol>
+        <ol id="stepFeed" data-i18n-skip></ol>
         <div id="deckFooter">
           <button type="button" id="talkKey">Hold to talk</button
           ><span id="talkHint"></span><kbd id="deckShortcut"></kbd>
@@ -534,7 +540,7 @@
           </div>
         </section>
         <section id="optionsPage" hidden>
-          <details id="appNotes"></details>
+          <details id="appNotes" data-i18n-skip></details>
           <div class="sessionCard">
             <div id="windowOptions" hidden>
               <label for="workWindow">Work area</label>
@@ -597,7 +603,7 @@
                 Totals may be partial. No prompts or screenshots are stored
                 here.
               </p>
-              <div id="activityList"></div>
+              <div id="activityList" data-i18n-skip></div>
               <button type="button" id="clearActivity">Clear activity</button>
             </details>
           </div>
@@ -787,7 +793,11 @@
           ><button class="primary" id="save">Continue</button>
         </footer>
       </form>
-      <dialog id="practice" aria-labelledby="practiceTitle"></dialog>
+      <dialog
+        id="practice"
+        aria-labelledby="practiceTitle"
+        data-i18n-skip
+      ></dialog>
     </main>
     <script src="i18n.js"></script>
     <script src="../node_modules/marked/lib/marked.umd.js"></script>
