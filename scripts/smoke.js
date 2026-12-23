@@ -1339,6 +1339,42 @@ app
       await check(
         '$("driverHint").clientWidth > 0 && $("optionsPage").contains($("studio"))',
       );
+      await run('$("uiLanguage").value="fr";$("uiLanguage").onchange()');
+      await check(
+        'document.documentElement.lang==="fr" && !$("simulate").disabled',
+      );
+      assert(
+        await run(`[...$("settingsTabs").querySelectorAll("button")].every(
+        tab => tab.offsetHeight === $("tabOptions").offsetHeight && tab.scrollWidth <= tab.clientWidth
+      )`),
+        "French settings labels should fit in equal-height rows",
+      );
+      // Exercise the picker without enumerating or selecting real windows.
+      assert(
+        await run(`(() => {
+        renderActivity({entries: [], windowSupport: true});
+        const field = $("workWindow"), height = field.offsetHeight;
+        const title = "Long document title ".repeat(12);
+        field.add(new Option(title, "fixture", true, true));
+        const value = field.querySelector("selectedcontent");
+        return height > 0 && field.offsetHeight === height &&
+          field.scrollWidth <= field.clientWidth && value.textContent === title &&
+          value.scrollWidth > value.clientWidth;
+      })()`),
+        "Long window titles should leave room for the picker arrow",
+      );
+      await bar.webContents.executeJavaScript(
+        '$("workWindow").showPicker()',
+        true,
+      );
+      await check('$("workWindow").matches(":open")');
+      await key("Escape", 27);
+      await check('!$("workWindow").matches(":open") && !$("settings").hidden');
+      await run('$("uiLanguage").value="auto";$("uiLanguage").onchange()');
+      await check(
+        'document.documentElement.lang==="en" && !$("simulate").disabled',
+      );
+      console.log("French settings layout and work area picker passed");
       await run('$("tabSafety").click()');
       await check(
         '$("reviewMode").clientWidth>0 && $("reviewHint").clientHeight>0',

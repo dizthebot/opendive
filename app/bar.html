@@ -543,14 +543,23 @@
           <details id="appNotes" data-i18n-skip></details>
           <div class="sessionCard">
             <div id="windowOptions" hidden>
-              <label for="workWindow">Work area</label>
-              <select id="workWindow">
+              <div class="row">
+                <label for="workWindow">Work area</label>
+                <button type="button" id="listWindows">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="10" cy="10" r="7" />
+                    <path d="m15 15 6 6" />
+                  </svg>
+                  Find background windows
+                </button>
+              </div>
+              <select id="workWindow" aria-describedby="workWindowHint">
+                <button type="button">
+                  <selectedcontent></selectedcontent>
+                </button>
                 <option value="">Foreground · Main screen</option>
               </select>
-              <button type="button" id="listWindows">
-                Find background windows
-              </button>
-              <p>
+              <p id="workWindowHint">
                 Choose an open window on any display. Only selected window
                 controls are shared in background mode. No desktop images or
                 foreground fallback. Resets on quit.
