@@ -140,7 +140,10 @@ const settingsNav = (() => {
     for (const [key, { page, button }] of panes) {
       button.setAttribute("aria-pressed", String(key === name));
       page.hidden = key !== name;
-      if (key === name) page.scrollTop = 0;
+      if (key === name) {
+        page.scrollTop = 0;
+        button.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }
     }
     if (name === "History") $("activity").open = true;
     if (

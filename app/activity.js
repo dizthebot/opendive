@@ -5,12 +5,18 @@ function updateScope(name) {
   refresh();
   resizeBar();
 }
+function resetWindowOptions() {
+  const list = $("workWindow");
+  // Keep the select's button and selectedcontent when rebuilding its options.
+  list.options.length = 0;
+  list.add(new Option(tr("Foreground · Main screen"), ""));
+  return list;
+}
 $("listWindows").onclick = async () => {
   $("listWindows").disabled = true;
   try {
     const rows = await dive.invoke("windows");
-    const list = $("workWindow");
-    list.replaceChildren(new Option(tr("Foreground · Main screen"), ""));
+    const list = resetWindowOptions();
     if (workScope && !rows.some((w) => w.selected))
       list.add(
         new Option(
@@ -136,8 +142,7 @@ function renderActivity({
     ? tr("Close temporary browser")
     : tr("Open temporary browser");
   $("temporaryHint").hidden = btn.hidden;
-  const list = $("workWindow");
-  list.replaceChildren(new Option(tr("Foreground · Main screen"), ""));
+  const list = resetWindowOptions();
   if (workScope)
     list.add(
       new Option(

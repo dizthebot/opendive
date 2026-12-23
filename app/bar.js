@@ -585,8 +585,9 @@ document.onkeydown = (e) => {
     return;
   }
   if (e.key === "Escape") {
-    if (!$("settings").hidden) $("back").click();
-    else if (voice || busy || changing || playback.active) dive.send("stop");
+    if (!$("settings").hidden) {
+      if (!$("settings").querySelector("select:open")) $("back").click();
+    } else if (voice || busy || changing || playback.active) dive.send("stop");
     else dive.send("hide");
   }
 };

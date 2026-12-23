@@ -1435,15 +1435,42 @@ button:focus-visible {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--edge);
 }
-#windowOptions select {
-  display: block;
-  width: 100%;
-  margin: 7px 0;
-  text-overflow: ellipsis;
+#windowOptions .row {
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
 }
-#windowOptions option {
-  white-space: normal;
-  overflow-wrap: anywhere;
+#windowOptions label {
+  margin: 0;
+}
+#listWindows {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+}
+#listWindows svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+#listWindows:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+#workWindow selectedcontent {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ink);
+}
+#workWindow::picker(select) {
+  inline-size: anchor-size(width);
 }
 #memory {
   width: 100%;
@@ -1478,7 +1505,6 @@ button:focus-visible {
   }
 }
 #temporaryBrowser,
-#listWindows,
 #taskStrip button,
 #clearActivity {
   border-radius: 14px;
