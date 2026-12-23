@@ -224,12 +224,15 @@ const cua = new Cua(
   () => config,
 );
 const web = require("./browser");
-const browserAccess = new web.Access(cua, () =>
-  status(
-    tr(
-      "Connecting… If the browser is waiting for debugging permission, choose Allow or Cancel there.",
+const browserAccess = new web.Access(
+  cua,
+  () =>
+    status(
+      tr(
+        "Connecting… If the browser is waiting for debugging permission, choose Allow or Cancel there.",
+      ),
     ),
-  ),
+  tr,
 );
 let temporaryBrowser, preparingBrowser;
 const studio = require("./studio-main")(
@@ -490,7 +493,13 @@ ipcMain.handle("temporaryBrowser", async (event) => {
   const controller = (preparingBrowser = new AbortController());
   const instance = cua.browserSession("isolated");
   try {
-    const state = await web.prepare(instance, null, controller.signal);
+    const state = await web.prepare(
+      instance,
+      null,
+      controller.signal,
+      undefined,
+      tr,
+    );
     controller.signal.throwIfAborted();
     if (!fromBar(event) || busy || voice || simulation || guide || targetWindow)
       throw Error("Session changed.");

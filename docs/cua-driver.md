@@ -186,6 +186,10 @@ A connection with native tools receives the selected process and window IDs. The
 
 ## Work in a browser
 
+In **Drive**, you can work on the visible page with the mouse and keyboard. Leave automatic browser connection off for screen-only interaction, including drawing on a canvas. OpenDive then offers no tab tools to the model. **Navigation only** in Recent means OpenDive sent a navigation request and no page edits. It does not confirm the requested result.
+
+If a connection is refused, OpenDive stops the request. To continue with screen controls, turn off automatic browser connection, save and start a new request with the page visible.
+
 For signed-in sites, enable **Settings → Workspace → Connect my browser automatically** and save. This is optional. When an assistant with native tools requests an exact Chrome, Edge, Brave or Chromium window, OpenDive starts a separate Cua session. Cua checks the window and prepares access only when needed. It can accept the browser's own debugging prompt if it recognizes it. Other security prompts remain yours. In Windows testing with Chrome 158 the French dialog's buttons were too close for Cua to identify the pair. If it stays open, choose Allow or Cancel in Chrome while the connection is pending. The English test profile connected automatically.
 
 **Open temporary browser** starts a separate signed-out profile. Only the new tab's tools and content are available to the assistant. Exit background mode to close it. Cua also ends idle sessions. Neither mode is available to local vision adapters without native tool calling.

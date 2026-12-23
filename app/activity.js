@@ -47,6 +47,21 @@ $("workWindow").onchange = async () => {
     list.disabled = false;
   }
 };
+function activityAction(step) {
+  switch (step.action) {
+    case "visit":
+    case "browser_navigate":
+      return tr("Open website");
+    case "get_browser_state":
+      return tr("Read tab");
+    case "list_windows":
+      return tr("List windows");
+    case "get_window_state":
+      return tr("Inspect window");
+    default:
+      return step.action.replaceAll("_", " ");
+  }
+}
 let simulating = false,
   guiding = false,
   changing = false,
@@ -77,7 +92,7 @@ function taskStrip() {
             progress &&
               tr("Step {index} · {action}", {
                 index: progress.index,
-                action: progress.action.replaceAll("_", " "),
+                action: activityAction(progress),
               }) + (progress.state === "Verified" ? " ✓" : ""),
           ]
             .filter(Boolean)
@@ -216,7 +231,7 @@ function renderActivity({
         "+" +
           (step.ms / 1000).toFixed(2) +
           " s · " +
-          step.action.replaceAll("_", " ") +
+          activityAction(step) +
           " · " +
           tr(step.state) +
           (step.reason ? " · " + tr(step.reason) : "") +

@@ -327,7 +327,9 @@ main.deck:has(#command:not([hidden], .folded)) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-transform: capitalize;
+}
+#stepFeed li span::first-letter {
+  text-transform: uppercase;
 }
 #stepFeed li small {
   margin-left: auto;

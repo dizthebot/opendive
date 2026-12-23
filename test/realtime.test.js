@@ -622,3 +622,67 @@ test("starting a typed continuation in a live session keeps the newly restored t
   assert.equal(cancellations, 2);
   client.close();
 });
+
+test("Realtime can visit a drawing app and drag on the new screen without a browser session", async () => {
+  const { catalog } = require("../app/driver-tools");
+  const { guideFor } = require("../app/cua-actions");
+  const nativeCatalog = catalog({
+    available: true,
+    connect: async () =>
+      new Map(
+        ["get_browser_state", "browser_click", "browser_prepare"].map(
+          (name) => [
+            name,
+            { inputSchema: { properties: { pid: {}, window_id: {} } } },
+          ],
+        ),
+      ),
+  });
+  const frames = ["AA==", "AQ==", "Ag=="].map(
+    (bytes) => "data:image/jpeg;base64," + bytes,
+  );
+  let frame = 0;
+  const { client, ws, acted, errors } = setup({
+    model: "gpt-realtime-2.1",
+    nativeCatalog,
+    preferences: guideFor("automatic"),
+    frame: async () => frames[frame++],
+  });
+  ws.open();
+  await client.ask("Open Excalidraw and draw a line");
+  await tick();
+  const { session } = ws.sent.find((m) => m.type === "session.update");
+  assert.deepEqual(
+    session.tools.map((t) => t.name),
+    ["desktop"],
+  );
+  assert.match(session.instructions, /desktop clicks, drags and typing/);
+  const visit = { action: "visit", text: "https://excalidraw.com/" };
+  const drag = { action: "drag", x: 230, y: 340, toX: 470, toY: 560 };
+  for (const step of [visit, drag]) {
+    await client.receive({
+      type: "response.done",
+      response: {
+        metadata: { turn: "1" },
+        status: "completed",
+        output: [
+          {
+            type: "function_call",
+            name: "desktop",
+            call_id: step.action,
+            arguments: JSON.stringify({ steps: [step] }),
+          },
+        ],
+      },
+    });
+  }
+  assert.deepEqual(acted, [[visit], [drag]]);
+  assert.deepEqual(
+    ws.sent
+      .filter((m) => m.item?.type === "message")
+      .map((m) => m.item.content[0].image_url),
+    frames,
+  );
+  assert.deepEqual(errors, []);
+  client.close();
+});

@@ -1,6 +1,7 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 const { Access, bind, prepare, fields } = require("../app/browser");
+const { translate } = require("../app/i18n");
 const { saveConfig } = require("../app/providers");
 const { definitions } = require("../app/driver-tools");
 const { modelTool } = require("../app/cua-actions");
@@ -36,11 +37,13 @@ function fixture() {
       sent.push([tool, args]);
       if (tool === "list_windows") return { windows: [w] };
       if (tool === "browser_prepare")
-        return {
-          prepared: true,
-          prepared_pid: w.pid,
-          action: "attached_existing_profile",
-        };
+        return (
+          driver.prep ?? {
+            prepared: true,
+            prepared_pid: w.pid,
+            action: "attached_existing_profile",
+          }
+        );
       if (tool === "get_browser_state") {
         if (raw)
           return (
@@ -116,6 +119,103 @@ test("do not widen an ambiguous, denied, stale or mismatched attachment", async 
   );
   assert.equal(sent.length, 1);
 });
+test("setup failures are localized, omit private details and never retry during the same turn", async () => {
+  for (const [code, reason] of [
+    ["browser_binding_ambiguous", /identifier la fenêtre/],
+    ["browser_wrong_target_refused", /identifier la fenêtre/],
+    ["browser_consent_required", /Autoriser ou Annuler/],
+    ["browser_consent_denied", /refusé ou révoqué/],
+    ["background_unavailable", /premier plan/],
+    ["other", /Réglages → Espace de travail/],
+  ]) {
+    const { driver, signal, sent } = fixture();
+    const access = new Access(driver, null, (text) => translate("fr", text));
+    driver.prep = {
+      refusal: {
+        code,
+        detail: { message: "private", next_call: { tool: "browser_prepare" } },
+      },
+    };
+    await assert.rejects(
+      access.call("get_browser_state", request, signal),
+      (error) => {
+        assert.match(error.message, reason);
+        assert.doesNotMatch(error.message, /private|browser_prepare|Cua/);
+        return true;
+      },
+    );
+    await assert.rejects(
+      access.call("get_browser_state", request, signal),
+      /refusée/,
+    );
+    await assert.rejects(access.call("browser_click", ids, signal), /refusée/);
+    assert.deepEqual(
+      sent.map(([name]) => name),
+      ["list_windows", "get_browser_state", "browser_prepare", "disconnect"],
+    );
+  }
+});
+test("a conflicting nested setup suggestion cannot widen the selected profile", async () => {
+  const { driver, signal, access, sent } = fixture();
+  const next = {
+    tool: "browser_prepare",
+    arguments: { ...request, strategy: { kind: "existing_profile" } },
+  };
+  driver.probe = {
+    structuredContent: {
+      next_call: next,
+      refusal: {
+        code: "browser_requires_setup",
+        detail: {
+          next_call: { ...next, arguments: { ...next.arguments, pid: 100 } },
+        },
+      },
+    },
+  };
+  await assert.rejects(access.call("get_browser_state", request, signal));
+  assert.ok(!sent.some(([name]) => name === "browser_prepare"));
+});
+test("a lost browser connection stops the turn without offering setup to the model", async () => {
+  const { driver, signal, access, sent } = fixture();
+  await access.call("get_browser_state", request, signal);
+  driver.state = {
+    refusal: {
+      code: "browser_consent_revoked",
+      detail: { next_call: { tool: "browser_prepare" } },
+    },
+  };
+  await assert.rejects(
+    access.call("get_browser_state", ids, signal),
+    /revoked/,
+  );
+  await assert.rejects(
+    access.call("get_browser_state", request, signal),
+    /refused/,
+  );
+  assert.equal(sent.at(-1)[0], "disconnect");
+  assert.equal(sent.filter(([name]) => name === "browser_prepare").length, 1);
+});
+test("browser MCP errors keep the structured refusal for the session handler", async () => {
+  const { Cua } = require("../app/cua");
+  const child = new Cua(".").browserSession("existing");
+  const refusal = { code: "browser_consent_required" };
+  const result = {
+    isError: true,
+    structuredContent: { refusal, prepared: true },
+    content: [{ type: "text", text: "private" }],
+  };
+  child.client = { callTool: async () => result };
+  child.tools = new Map(
+    ["get_browser_state", "browser_prepare"].map((name) => [
+      name,
+      { inputSchema: {} },
+    ]),
+  );
+  for (const name of child.tools.keys()) {
+    assert.deepEqual(await child.request(name, {}), { refusal });
+    assert.equal(await child.request(name, {}, undefined, true), result);
+  }
+});
 test("the isolated session never accepts a path, tab override, grant or desktop tool", async () => {
   for (const s of [
     step("browser_prepare"),
@@ -160,6 +260,12 @@ test("scope and schema match for streaming and text adapters", () => {
     ]),
   );
   for (const live of [true, false]) {
+    for (const optIn of [undefined, false, "true"]) {
+      assert.deepEqual(
+        definitions(tools, live, false, optIn).map((t) => t.name),
+        ["desktop"],
+      );
+    }
     const list = definitions(tools, live, "browser");
     assert.equal(list.length, Object.keys(fields).length);
     for (const t of list)
