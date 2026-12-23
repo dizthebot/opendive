@@ -1319,7 +1319,7 @@ $("uiLanguage").onchange = async () => {
       displayModel(prefs.provider, prefs.models[prefs.provider]);
     companion.start();
     refreshActivity();
-    refresh();
+    applyLanguage(prefs);
   } catch (e) {
     select.value = prefs.uiLanguage || "auto";
     warning(tr(message(e)));
