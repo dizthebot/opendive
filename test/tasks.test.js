@@ -658,18 +658,22 @@ test("verified observations cannot complete a plan with unsent input", () => {
 
 test("history distinguishes navigation alone from edits and retains incomplete outcomes", () => {
   const journal = new Journal();
-  const finish = (action, status = "Reply received") => {
+  const finish = (action, status = "Reply received", state = "Unconfirmed") => {
     const task = journal.start("api");
-    journal.step({ action: "visit" }).state = "Sent";
+    const visit = journal.step({ action: "visit" });
+    visit.state = state;
     journal.step({
       action: "cua",
       text: JSON.stringify({ tool: "list_windows" }),
     }).state = "Sent";
     journal.step({ action }).state = "Sent";
     journal.end(status);
+    assert.equal(visit.state, state);
     return task.status;
   };
   assert.equal(finish("wait"), "Navigation only");
+  assert.equal(finish("wait", "Reply received", "Sent"), "Navigation only");
+  assert.equal(finish("wait", "Reply received", "Skipped"), "Reply received");
   assert.equal(finish("drag"), "Reply received");
   assert.equal(finish("wait", "Check result"), "Check result");
   assert.equal(finish("wait", "Stopped"), "Stopped");

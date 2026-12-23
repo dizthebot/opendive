@@ -184,8 +184,12 @@ class Journal {
     const { steps } = this.active;
     if (
       status === "Reply received" &&
+      // A desktop visit invalidates the previous view. Its journal entry
+      // remains Unconfirmed even after the next page has been observed.
       steps.some(
-        (s) => navigation(s) && ["Sent", "Verified"].includes(s.state),
+        (s) =>
+          navigation(s) &&
+          ["Sent", "Verified", "Unconfirmed"].includes(s.state),
       ) &&
       steps.every(
         (s) =>
