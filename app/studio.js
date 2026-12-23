@@ -3,17 +3,39 @@ let catalog,
   apps,
   mode = "overview",
   current,
-  running = false;
+  running = false,
+  localeReady = false,
+  statusKey = "";
 const call = window.studio;
 document.body.classList.toggle("mac", window.studioPlatform === "darwin");
 const views = ["overview", "apps", "tools"];
-function status(text) {
+function status(text, key = "") {
+  statusKey = key;
   $("status").textContent = text;
 }
 function output(text) {
   const pre = document.createElement("pre");
   pre.textContent = text;
   $("output").append(pre);
+}
+function applyCatalogLabels() {
+  if (!catalog) return;
+  $("connection").textContent = tr("Connected");
+  $("version").textContent = "Cua Driver " + catalog.version;
+  $("tools").textContent = tr("Advanced tools · {count}", {
+    count: catalog.tools.length,
+  });
+  $("hint").textContent =
+    (catalog.themeError ? tr("Custom theme unavailable. ") : "") +
+    tr(
+      {
+        win32: "Some elevated windows and background gestures are unavailable.",
+        darwin:
+          "Allow Accessibility and Screen Recording for OpenDive in System Settings.",
+        linux:
+          "Wayland support depends on your compositor. GNOME may require the Cua Shell helper.",
+      }[catalog.platform] || "",
+    );
 }
 function show(item, button) {
   if (running) return;
@@ -23,18 +45,21 @@ function show(item, button) {
   $("detail").scrollTop = 0;
   $("output").replaceChildren();
   status("");
-  $("heading").textContent = item?.name || "No matches";
+  $("heading").textContent = item?.name || tr("No matches");
   $("tool").hidden = !item || mode !== "tools";
   $("run").hidden = !item;
   if (!item) {
-    $("desc").textContent = "Try a different search.";
+    $("desc").textContent = tr("Try a different search.");
     return;
   }
   if (mode === "apps") {
-    $("desc").textContent = [item.kind, item.running ? "Running" : "Installed"]
+    $("desc").textContent = [
+      item.kind,
+      item.running ? tr("Running") : tr("Installed"),
+    ]
       .filter(Boolean)
       .join(" · ");
-    $("run").textContent = "Open app";
+    $("run").textContent = tr("Open app");
   } else {
     $("desc").textContent = item.description;
     $("schema").textContent = JSON.stringify(item.inputSchema, null, 2);
@@ -53,8 +78,15 @@ function show(item, button) {
             "");
     }
     $("args").value = JSON.stringify(args, null, 2);
-    $("run").textContent = "Review & run";
+    $("run").textContent = tr("Review & run");
   }
+}
+function updateCount() {
+  const count = $("items").childElementCount;
+  $("count").textContent =
+    count === 1
+      ? tr("{count} result", { count })
+      : tr("{count} results", { count });
 }
 function filter() {
   const q = $("search").value.trim().toLowerCase().replaceAll(" ", "_");
@@ -69,8 +101,7 @@ function filter() {
     $("items").append(b);
     first ??= item;
   }
-  const count = $("items").childElementCount;
-  $("count").textContent = count + (count === 1 ? " result" : " results");
+  updateCount();
   $("items").scrollTop = 0;
   show(first, $("items").firstChild);
 }
@@ -80,6 +111,41 @@ function lock(flag) {
     $(id).disabled = flag;
   for (const b of document.querySelectorAll("[data-view]")) b.disabled = flag;
   $("cancel").hidden = !flag;
+}
+function applyLocale({ locale, messages }) {
+  localeReady = true;
+  setUiLanguage(locale, messages);
+  document.title = tr("OpenDive · Apps & tools");
+  $("search").placeholder =
+    mode === "apps"
+      ? tr("Find an installed application")
+      : tr("Find a tool, e.g. scroll");
+  if (catalog) applyCatalogLabels();
+  else
+    $("connection").textContent = running
+      ? tr("Connecting…")
+      : tr("Unavailable");
+  if (statusKey) $("status").textContent = tr(statusKey);
+  for (const img of $("output").querySelectorAll("img"))
+    img.alt = tr("Cua Driver result");
+  if (mode === "overview") return;
+  updateCount();
+  if (!current) {
+    $("heading").textContent = tr("No matches");
+    $("desc").textContent = tr("Try a different search.");
+    return;
+  }
+  if (mode === "apps") {
+    $("desc").textContent = [
+      current.kind,
+      current.running ? tr("Running") : tr("Installed"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    $("run").textContent = tr("Open app");
+  } else {
+    $("run").textContent = tr("Review & run");
+  }
 }
 async function load(next) {
   if (running) return;
@@ -95,42 +161,45 @@ async function load(next) {
   $("search").value = "";
   $("search").placeholder =
     mode === "apps"
-      ? "Find an installed application"
-      : "Find a tool, e.g. scroll";
+      ? tr("Find an installed application")
+      : tr("Find a tool, e.g. scroll");
   $("items").replaceChildren();
   $("heading").textContent = "";
   $("desc").textContent = "";
   $("tool").hidden = $("run").hidden = true;
   $("output").replaceChildren();
   lock(true);
-  status(mode === "overview" ? "" : "Loading…");
-  $("connection").textContent = "Connecting…";
+  status(
+    mode === "overview" ? "" : tr("Loading…"),
+    mode === "overview" ? "" : "Loading…",
+  );
+  $("connection").textContent = tr("Connecting…");
   $("connection").classList.remove("online");
   $("version").textContent = "Cua Driver";
   $("hint").textContent = "";
   try {
     catalog = await call("catalog");
-    $("connection").textContent = "Connected";
+    if (catalog?.locale && !localeReady) {
+      localeReady = true;
+      setUiLanguage(catalog.locale, catalog.messages);
+      document.title = tr("OpenDive · Apps & tools");
+      $("search").placeholder =
+        mode === "apps"
+          ? tr("Find an installed application")
+          : tr("Find a tool, e.g. scroll");
+    }
     $("connection").classList.add("online");
-    $("version").textContent = "Cua Driver " + catalog.version;
-    $("tools").textContent = "Advanced tools · " + catalog.tools.length;
-    $("hint").textContent =
-      (catalog.themeError ? "Custom theme unavailable. " : "") +
-      ({
-        win32: "Some elevated windows and background gestures are unavailable.",
-        darwin:
-          "Allow Accessibility and Screen Recording for OpenDive in System Settings.",
-        linux:
-          "Wayland support depends on your compositor. GNOME may require the Cua Shell helper.",
-      }[catalog.platform] || "");
+    applyCatalogLabels();
     if (mode === "apps") apps = await call("apps");
     status("");
   } catch (e) {
-    if (!catalog) $("connection").textContent = "Unavailable";
+    if (!catalog) $("connection").textContent = tr("Unavailable");
     status(
-      e.message.replace(
-        /^Error invoking remote method 'studio:request': Error: /,
-        "",
+      tr(
+        e.message.replace(
+          /^Error invoking remote method 'studio:request': Error: /,
+          "",
+        ),
       ),
     );
   } finally {
@@ -153,7 +222,7 @@ for (const b of document.querySelectorAll("[data-help]"))
 $("run").onclick = async () => {
   if (!current || running) return;
   lock(true);
-  status("Waiting for Cua Driver…");
+  status(tr("Waiting for Cua Driver…"), "Waiting for Cua Driver…");
   $("output").replaceChildren();
   try {
     if (mode === "apps") status(await call("launch", current.index));
@@ -161,20 +230,22 @@ $("run").onclick = async () => {
       const args = $("args").value;
       JSON.parse(args);
       const r = await call("run", { name: current.name, args });
-      status(r.error ? "Tool refused the request" : "Result");
+      const key = r.error ? "Tool refused the request" : "Result";
+      status(tr(key), key);
       output(r.text);
       for (const url of r.images || []) {
         const img = document.createElement("img");
         img.src = url;
-        img.alt = "Cua Driver result";
+        img.alt = tr("Cua Driver result");
         $("output").append(img);
       }
       $("output").scrollIntoView({ block: "start" });
     }
   } catch (e) {
-    status(e.message);
+    status(tr(e.message));
   } finally {
     lock(false);
   }
 };
+window.onStudioI18n?.(applyLocale);
 load(mode);

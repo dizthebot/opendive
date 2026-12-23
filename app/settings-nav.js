@@ -43,10 +43,7 @@ const settingsNav = (() => {
         $("setupError").before(page);
       }
       const button = $("tab" + name) || document.createElement("button");
-      const title =
-        button.textContent.trim() && name !== "Options"
-          ? button.textContent.trim()
-          : names[name];
+      const title = tr(names[name]);
       button.id = "tab" + name;
       button.type = "button";
       button.textContent = title;
@@ -64,7 +61,7 @@ const settingsNav = (() => {
       const h = document.createElement("h2");
       h.textContent = title;
       page.prepend(h);
-      panes.set(name, { page, button });
+      panes.set(name, { page, button, heading: h });
     }
     const move = (dest, ...items) => {
       for (const element of items) panes.get(dest).page.append(element);
@@ -111,6 +108,7 @@ const settingsNav = (() => {
     move(
       "General",
       $("shortcut").closest(".row"),
+      row("uiLanguage"),
       row("startAtLogin"),
       $("loginHint"),
       $("loginError"),
@@ -123,7 +121,19 @@ const settingsNav = (() => {
       $("optionsPage").querySelector("details"),
     );
     $("settings").classList.add("workspace");
-    $("settingsTabs").setAttribute("aria-label", "Settings");
+    $("settingsTabs").setAttribute("aria-label", tr("Settings"));
+  }
+  function relabel() {
+    if (!panes.size) return;
+    $("settingsTabs").setAttribute("aria-label", tr("Settings"));
+    for (const [key, { button, heading }] of panes) {
+      const title = tr(names[key]);
+      const icon = button.querySelector("svg");
+      button.replaceChildren(icon, title);
+      heading.textContent = title;
+    }
+    if ($("languageHint").title)
+      $("languageHint").title = tr("Voice options depend on your connection.");
   }
   function show(name) {
     if (!panes.size) return;
@@ -138,8 +148,8 @@ const settingsNav = (() => {
       $("replyOptions").hidden &&
       $("voiceOptions").hidden
     ) {
-      $("languageHint").title = "Voice options depend on your connection.";
+      $("languageHint").title = tr("Voice options depend on your connection.");
     }
   }
-  return { attach, show };
+  return { attach, show, relabel };
 })();

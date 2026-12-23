@@ -10,9 +10,16 @@ $("listWindows").onclick = async () => {
   try {
     const rows = await dive.invoke("windows");
     const list = $("workWindow");
-    list.replaceChildren(new Option("Foreground · Main screen", ""));
+    list.replaceChildren(new Option(tr("Foreground · Main screen"), ""));
     if (workScope && !rows.some((w) => w.selected))
-      list.add(new Option(workScope + " · unavailable", "missing", true, true));
+      list.add(
+        new Option(
+          tr("{window} · unavailable", { window: workScope }),
+          "missing",
+          true,
+          true,
+        ),
+      );
     for (const w of rows)
       list.add(new Option(w.label, w.value, w.selected, w.selected));
     list.focus();
@@ -52,36 +59,37 @@ function taskStrip() {
       (busy && progress)
     );
   $("taskMode").textContent = changing
-    ? "Editing request"
+    ? tr("Editing request")
     : guiding
-      ? "Guide · Instructions only"
+      ? tr("Guide · Instructions only")
       : simulating
-        ? "Simulation · Preview only"
+        ? tr("Simulation · Preview only")
         : [
-            workScope ? "Background · " + workScope : progress?.name,
+            workScope
+              ? tr("Background · {window}", { window: workScope })
+              : progress?.name,
             progress &&
-              "Step " +
-                progress.index +
-                " · " +
-                progress.action.replaceAll("_", " ") +
-                (progress.state === "Verified" ? " ✓" : ""),
+              tr("Step {index} · {action}", {
+                index: progress.index,
+                action: progress.action.replaceAll("_", " "),
+              }) + (progress.state === "Verified" ? " ✓" : ""),
           ]
             .filter(Boolean)
-            .join(" · ") || "In progress";
+            .join(" · ") || tr("In progress");
   $("taskMode").title = $("taskMode").textContent;
   $("editTask").hidden =
     !changing &&
     !showEdit &&
     (!(guiding || simulating || workScope) || busy || voice);
   $("editTask").textContent = changing
-    ? "Cancel edit"
+    ? tr("Cancel edit")
     : showEdit
-      ? "Change request"
+      ? tr("Change request")
       : guiding
-        ? "Exit guide"
+        ? tr("Exit guide")
         : simulating
-          ? "Exit simulation"
-          : "Exit background";
+          ? tr("Exit simulation")
+          : tr("Exit background");
 }
 $("editTask").onclick = () => {
   if (changing) dive.send("stop");
@@ -125,13 +133,20 @@ function renderActivity({
   btn.dataset.open = temporary ? "yes" : "no";
   btn.hidden = !temporary && !!(simulation || scope);
   btn.textContent = temporary
-    ? "Close temporary browser"
-    : "Open temporary browser";
+    ? tr("Close temporary browser")
+    : tr("Open temporary browser");
   $("temporaryHint").hidden = btn.hidden;
   const list = $("workWindow");
-  list.replaceChildren(new Option("Foreground · Main screen", ""));
+  list.replaceChildren(new Option(tr("Foreground · Main screen"), ""));
   if (workScope)
-    list.add(new Option(workScope + " · background", "current", true, true));
+    list.add(
+      new Option(
+        tr("{window} · background", { window: workScope }),
+        "current",
+        true,
+        true,
+      ),
+    );
   simulating = simulation;
   companion.render({
     simulation,
@@ -157,7 +172,7 @@ function renderActivity({
     line(
       $("activityList"),
       "p",
-      "Actions will appear here as you use OpenDive.",
+      tr("Actions will appear here as you use OpenDive."),
     );
   for (const task of entries) {
     const row = line($("activityList"), "details", "");
@@ -170,19 +185,23 @@ function renderActivity({
     if (task.elapsed != null)
       stats.push((task.elapsed / 1000).toFixed(1) + " s");
     if (task.firstDispatch != null)
-      stats.push("First dispatch " + task.firstDispatch + " ms");
+      stats.push(tr("First dispatch {ms} ms", { ms: task.firstDispatch }));
     const verified = task.steps.filter((s) => s.state === "Verified").length;
     const replans = task.steps.filter((s) => s.state === "Replanning").length;
-    if (verified) stats.push(verified + " verified");
-    if (replans) stats.push(replans + " replanned");
-    if (task.discarded) stats.push(task.discarded + " skipped");
+    if (verified) stats.push(tr("{count} verified", { count: verified }));
+    if (replans) stats.push(tr("{count} replanned", { count: replans }));
+    if (task.discarded)
+      stats.push(tr("{count} skipped", { count: task.discarded }));
     if (task.tokens != null)
-      stats.push(task.tokens.toLocaleString() + " tokens");
+      stats.push(tr("{count} tokens", { count: task.tokens.toLocaleString() }));
     if (task.usd != null) stats.push("$" + task.usd.toFixed(6));
     const header = line(
       row,
       "summary",
-      task.status + " · " + task.steps.length + " steps",
+      tr("{status} · {count} steps", {
+        status: tr(task.status),
+        count: task.steps.length,
+      }),
     );
     line(header, "small", stats.join(" · "));
     for (const step of task.steps) {
@@ -194,23 +213,25 @@ function renderActivity({
           " s · " +
           step.action.replaceAll("_", " ") +
           " · " +
-          step.state +
-          (step.reason ? " · " + step.reason : "") +
+          tr(step.state) +
+          (step.reason ? " · " + tr(step.reason) : "") +
           (step.sequence
             ? " · " +
-              (step.sequence.sent ?? "?") +
-              "/" +
-              step.sequence.total +
-              " sent"
+              tr("{sent}/{total} sent", {
+                sent: step.sequence.sent ?? "?",
+                total: step.sequence.total,
+              })
             : "") +
           (step.duration != null ? " · " + step.duration + " ms" : "") +
           (step.checkMs != null
-            ? " (incl. " + step.checkMs + " ms preparation and approval)"
+            ? tr(" (incl. {ms} ms preparation and approval)", {
+                ms: step.checkMs,
+              })
             : ""),
       );
     }
-    if (task.hint) line(row, "p", task.hint);
-    if (!task.steps.length) line(row, "p", "No desktop input.");
+    if (task.hint) line(row, "p", tr(task.hint));
+    if (!task.steps.length) line(row, "p", tr("No desktop input."));
   }
   taskStrip();
 }

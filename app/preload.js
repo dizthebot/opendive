@@ -39,6 +39,7 @@ contextBridge.exposeInMainWorld("dive", {
         "checkUpdates",
         "automaticUpdates",
         "startAtLogin",
+        "uiLanguage",
         "windowsBar",
         "pointerMode",
         "showCursor",

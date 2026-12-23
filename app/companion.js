@@ -11,12 +11,6 @@ const companion = (() => {
     started = false,
     choices = [],
     held;
-  const fr = () =>
-    (prefs?.language && prefs.language !== "auto"
-      ? prefs.language
-      : prefs?.locale || navigator.language
-    )?.startsWith("fr");
-  const t = (en, french) => (fr() ? french : en);
   const label = (id, value) => {
     if ($(id).textContent !== value) $(id).textContent = value;
   };
@@ -43,36 +37,19 @@ const companion = (() => {
     );
     panel.classList.toggle("deck", !compact);
     $("layoutSwitch").hidden = false;
-    label("openHistory", t("History", "Historique"));
-    label("copyReply", t("Copy", "Copier"));
-    label("insertReply", t("Insert", "Insérer"));
-    $("insertReply").title = t(
-      "Type this answer into the last focused field",
-      "Saisir cette réponse dans le dernier champ actif",
-    );
-    label(
-      "newBrowser",
-      t("Open temporary browser", "Ouvrir un navigateur temporaire"),
-    );
-    $("filterWindow").placeholder = t(
-      "Find a window",
-      "Rechercher une fenêtre",
-    );
+    label("openHistory", tr("History"));
+    label("copyReply", tr("Copy"));
+    label("insertReply", tr("Insert"));
+    $("insertReply").title = tr("Type this answer into the last focused field");
+    label("newBrowser", tr("Open temporary browser"));
+    $("filterWindow").placeholder = tr("Find a window");
     $("filterWindow").setAttribute("aria-label", $("filterWindow").placeholder);
     label("deckShortcut", prefs.shortcut || "");
-    $("deckShortcut").title = t(
-      "Show or hide OpenDive",
-      "Afficher ou masquer OpenDive",
-    );
+    $("deckShortcut").title = tr("Show or hide OpenDive");
     $("talkKey").title = prefs.talkEnabled
       ? "Ctrl + Shift + Space"
-      : t(
-          "Release to mute. Stop ends screen sharing.",
-          "Relâchez pour couper le micro. Stop arrête le partage.",
-        );
-    const names = fr()
-      ? ["Simulation", "Arrière-plan", "Pilotage", "Guide"]
-      : ["Dry run", "Background", "Drive", "Guide"];
+      : tr("Release to mute. Stop ends screen sharing.");
+    const names = [tr("Dry run"), tr("Background"), tr("Drive"), tr("Guide")];
     modes.forEach((b, i) => (b.textContent = names[i]));
     paint();
     sync();
@@ -80,9 +57,7 @@ const companion = (() => {
   function paint() {
     if (!started) return;
     const switcher = $("layoutSwitch");
-    switcher.title = compact
-      ? t("Show companion", "Afficher le panneau")
-      : t("Compact toolbar", "Barre compacte");
+    switcher.title = compact ? tr("Show companion") : tr("Compact toolbar");
     switcher.setAttribute("aria-label", switcher.title);
     if (!full()) {
       clearInterval(timer);
@@ -100,9 +75,7 @@ const companion = (() => {
           : "idle";
     label(
       "companionState",
-      waiting
-        ? t("Review", "Validation")
-        : $("state").textContent || t("Ready", "Prêt"),
+      waiting ? tr("Review") : $("state").textContent || tr("Ready"),
     );
     const current = mode();
     for (const button of modes) {
@@ -114,29 +87,16 @@ const companion = (() => {
           : id !== "guide" || state?.guideSupport;
       button.disabled = !state || locked() || !supported;
       button.title = !supported
-        ? t("Unavailable on this desktop", "Indisponible sur ce bureau")
+        ? tr("Unavailable on this desktop")
         : voice
-          ? t(
-              "Stop sharing to change mode",
-              "Arrêtez le partage pour changer de mode",
-            )
+          ? tr("Stop sharing to change mode")
           : "";
     }
     const hints = {
-      preview: t(
-        "Shows the next actions without sending input.",
-        "Affiche les prochaines actions sans les exécuter.",
-      ),
-      window:
-        t("Only this window", "Fenêtre uniquement") + " · " + state?.scope,
-      drive: t(
-        "Uses your mouse and keyboard. Esc stops the task.",
-        "Utilise la souris et le clavier. Échap arrête la tâche.",
-      ),
-      guide: t(
-        "Points out what to do. You control the mouse.",
-        "Indique où agir. Vous gardez la main.",
-      ),
+      preview: tr("Shows the next actions without sending input."),
+      window: tr("Only this window") + " · " + state?.scope,
+      drive: tr("Uses your mouse and keyboard. Esc stops the task."),
+      guide: tr("Points out what to do. You control the mouse."),
     };
     label("modeHint", hints[current]);
     $("modeHint").title = hints[current];
@@ -154,21 +114,16 @@ const companion = (() => {
     $("openHistory").disabled = busy || voice || waiting;
     $("talkKey").disabled =
       !held && (waiting || changing || busy || (voice && !muted) || switching);
-    label(
-      "talkKey",
-      held
-        ? t("Release to mute", "Relâchez pour couper")
-        : t("Hold to talk", "Maintenir pour parler"),
-    );
+    label("talkKey", held ? tr("Release to mute") : tr("Hold to talk"));
     label(
       "talkHint",
       voice
         ? workScope
-          ? t("Window access", "Accès fenêtre")
+          ? tr("Window access")
           : prefs.liveVideo
-            ? "GPT-Live 1.2 · " + t("Screen on", "Écran partagé")
+            ? "GPT-Live 1.2 · " + tr("Screen on")
             : $("sharingMode").textContent
-        : t("Tap mic for hands-free", "Micro pour mains libres"),
+        : tr("Tap mic for hands-free"),
     );
     if (busy && !timer) {
       const now = Date.now();
@@ -178,10 +133,7 @@ const companion = (() => {
       timer = null;
       label("elapsed", "");
     }
-    label(
-      "sessionTitle",
-      busy ? t("Now", "En cours") : t("Recent", "Activité récente"),
-    );
+    label("sessionTitle", busy ? tr("Now") : tr("Recent"));
   }
   function feed(entries) {
     const list = $("stepFeed");
@@ -204,12 +156,11 @@ const companion = (() => {
       for (const s of active.steps.slice(-3))
         line(
           name(s),
-          s.state,
+          tr(s.state),
           s.duration == null ? "" : time(s.duration),
           s.state === "Verified",
         );
-      if (!active.steps.length)
-        line(t("Planning", "Préparation"), active.provider, "");
+      if (!active.steps.length) line(tr("Planning"), active.provider, "");
     } else
       for (const task of entries.slice(0, 2)) {
         const actions = task.steps.map(name);
@@ -219,7 +170,7 @@ const companion = (() => {
           : task.provider;
         line(
           text,
-          task.status,
+          tr(task.status),
           task.elapsed == null ? "" : time(task.elapsed),
           task.status === "Verified",
         );
@@ -272,8 +223,7 @@ const companion = (() => {
       b.onclick = () => choose("bind", w.value);
       items.append(b);
     }
-    if (!items.children.length)
-      items.textContent = t("No matching window", "Aucune fenêtre trouvée");
+    if (!items.children.length) items.textContent = tr("No matching window");
   }
   async function choose(next, id) {
     if (locked()) return;
@@ -335,8 +285,8 @@ const companion = (() => {
   $("copyReply").onclick = async () => {
     try {
       await navigator.clipboard.writeText(previousReply);
-      label("copyReply", t("Copied", "Copié"));
-      setTimeout(() => label("copyReply", t("Copy", "Copier")), 1300);
+      label("copyReply", tr("Copied"));
+      setTimeout(() => label("copyReply", tr("Copy")), 1300);
     } catch (e) {
       fail(e);
     }
