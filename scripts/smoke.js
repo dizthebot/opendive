@@ -1997,8 +1997,9 @@ app
     );
     assert.equal(prompts, 1);
     console.log("Microphone permission request and revocation refresh passed");
+    const { messagesFor } = require("../app/i18n");
     await run(
-      'setUiLanguage("ko-KR"); applyLanguage(prefs); refreshVoice(); refreshPermissions()',
+      `setUiLanguage("ko-KR", ${JSON.stringify(messagesFor("ko"))}); applyLanguage(prefs); refreshVoice(); refreshPermissions()`,
     );
     await check(
       'document.documentElement.lang==="ko" && $("micPerm").textContent==="설정 ↗"',

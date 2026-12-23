@@ -1311,7 +1311,7 @@ $("uiLanguage").onchange = async () => {
     showReviewHint();
     refreshVoice();
     buttons();
-    notesEditor.load(prefs);
+    notesEditor.relabel();
     practiceDemo.setup(prefs.locale);
     if (prefs.onboarded)
       displayModel(prefs.provider, prefs.models[prefs.provider]);

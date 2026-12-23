@@ -78,6 +78,13 @@ function show(item, button) {
     $("run").textContent = tr("Review & run");
   }
 }
+function updateCount() {
+  const count = $("items").childElementCount;
+  $("count").textContent =
+    count === 1
+      ? tr("{count} result", { count })
+      : tr("{count} results", { count });
+}
 function filter() {
   const q = $("search").value.trim().toLowerCase().replaceAll(" ", "_");
   const rows = (mode === "tools" ? catalog?.tools : apps) || [];
@@ -91,11 +98,7 @@ function filter() {
     $("items").append(b);
     first ??= item;
   }
-  const count = $("items").childElementCount;
-  $("count").textContent =
-    count === 1
-      ? tr("{count} result", { count })
-      : tr("{count} results", { count });
+  updateCount();
   $("items").scrollTop = 0;
   show(first, $("items").firstChild);
 }
@@ -113,8 +116,26 @@ function applyLocale({ locale, messages }) {
     mode === "apps"
       ? tr("Find an installed application")
       : tr("Find a tool, e.g. scroll");
-  applyCatalogLabels();
-  if (mode !== "overview") filter();
+  if (catalog) applyCatalogLabels();
+  else if (!running) $("connection").textContent = tr("Unavailable");
+  if (mode === "overview") return;
+  updateCount();
+  if (!current) {
+    $("heading").textContent = tr("No matches");
+    $("desc").textContent = tr("Try a different search.");
+    return;
+  }
+  if (mode === "apps") {
+    $("desc").textContent = [
+      current.kind,
+      current.running ? tr("Running") : tr("Installed"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    $("run").textContent = tr("Open app");
+  } else {
+    $("run").textContent = tr("Review & run");
+  }
 }
 async function load(next) {
   if (running) return;
