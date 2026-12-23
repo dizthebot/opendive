@@ -235,7 +235,7 @@ function capabilities() {
   refreshVoice();
 }
 let customRoot = "";
-function updateCustomRoot() {
+function updateCustomRoot(relabelOnly = false) {
   const cred = prefs.credentials.custom;
   let root = "";
   let hint;
@@ -245,21 +245,24 @@ function updateCustomRoot() {
     if ($("baseUrl").value.trim()) hint = tr(error.message);
   }
   // Never carry a freshly typed key across a change of destination either.
-  if (customRoot !== root) $("key").value = "";
-  customRoot = root;
-  const changed = !!prefs.customBaseUrl && root !== prefs.customBaseUrl;
-  const fromEnv = !!root && root === cred.envBaseUrl;
+  if (!relabelOnly) {
+    if (customRoot !== root) $("key").value = "";
+    customRoot = root;
+  }
+  const activeRoot = relabelOnly ? customRoot : root;
+  const changed = !!prefs.customBaseUrl && activeRoot !== prefs.customBaseUrl;
+  const fromEnv = !!activeRoot && activeRoot === cred.envBaseUrl;
   const saved = cred.saved && !changed && !remove;
-  if (changed && root)
+  if (changed && activeRoot)
     hint = tr(
       "Saving a new URL clears the previous key and turns off automatic listening.",
     );
   $("baseHint").textContent =
     hint ||
     tr("Use HTTPS or a local server. OpenDive adds {path}.", {
-      path: chatCompletionsPath(root),
+      path: chatCompletionsPath(activeRoot),
     });
-  $("key").disabled = !root || fromEnv;
+  if (!relabelOnly) $("key").disabled = !activeRoot || fromEnv;
   $("key").placeholder = fromEnv
     ? tr("Using {variable}", { variable: "OPENDIVE_CUSTOM_API_KEY" })
     : saved
@@ -267,9 +270,11 @@ function updateCustomRoot() {
       : remove
         ? tr("Key will be removed on save")
         : tr("Leave blank if no key is required");
-  $("remove").hidden = !saved || fromEnv;
-  $("autoListen").disabled = changed;
-  if (changed) $("autoListen").checked = false;
+  if (!relabelOnly) {
+    $("remove").hidden = !saved || fromEnv;
+    $("autoListen").disabled = changed;
+    if (changed) $("autoListen").checked = false;
+  }
 }
 $("baseUrl").oninput = () => {
   warning();
@@ -350,6 +355,87 @@ function refreshVoice() {
 }
 let expandedModels = false;
 let allowCustom = false;
+let localStateKey = "";
+let accountStateKey = "";
+let emptyModelKey = "";
+function setLocalState(key) {
+  localStateKey = key || "";
+  $("localState").textContent = localStateKey ? tr(localStateKey) : "";
+}
+function setAccountState(key) {
+  accountStateKey = key || "";
+  $("account").textContent = accountStateKey ? tr(accountStateKey) : "";
+}
+function setEmptyModel(key) {
+  emptyModelKey = key || "";
+  $("modelList").replaceChildren(new Option(tr(emptyModelKey), ""));
+}
+function providerKeyPlaceholder(id, cred) {
+  if (remove) return tr("Key will be removed on save");
+  return cred.env
+    ? tr("Using {variable}", { variable: cred.env })
+    : cred.saved
+      ? tr("Saved in your key store")
+      : id === "vercel"
+        ? tr("Paste your AI Gateway key")
+        : id === "gemini"
+          ? tr("Paste your Google AI Studio key")
+          : id === "openrouter" || id === "routerlive"
+            ? "sk-or-…"
+            : id === "trustedrouter"
+              ? "sk-tr-v1-…"
+              : "sk-…";
+}
+function relabelProvider() {
+  if (pendingProviderLoad) return;
+  const id = selected();
+  const cred = prefs.credentials[id];
+  $("notice").textContent = chatWhisper()
+    ? tr(
+        "Audio stays on this computer. If Whisper stops, you can still type. ChatGPT plan limits apply to model requests.",
+      )
+    : routerWhisper()
+      ? tr(
+          "OpenRouter and the model provider receive text and screenshots on demand. Voice uses local Whisper.",
+        )
+      : id === "routerlive"
+        ? tr(routerLiveDescription())
+        : tr(descriptions[id]);
+  if (cred) {
+    $("keyLabel").textContent =
+      id === "custom"
+        ? tr("API key (optional)")
+        : tr("{provider} API key", { provider: names[id] });
+    if (id === "custom") updateCustomRoot(true);
+    else $("key").placeholder = providerKeyPlaceholder(id, cred);
+  }
+  const more = $("moreModels");
+  if (!more.hidden)
+    more.textContent = expandedModels
+      ? tr("Suggested models")
+      : tr("All compatible ({count})", { count: choices.length });
+  const choiceMap = new Map(choices.map((m) => [m.id, m]));
+  for (const option of Array.from($("modelList").options)) {
+    if (option.value === "custom") option.textContent = tr("Custom model…");
+    else if (option.value === "" && emptyModelKey)
+      option.textContent = tr(emptyModelKey);
+    else {
+      const m = choiceMap.get(option.value);
+      if (m)
+        option.textContent =
+          m.id +
+          (m.audio && (id === "openrouter" || !usesWhisper())
+            ? tr(" · Voice input")
+            : "");
+    }
+  }
+  if (localStateKey) $("localState").textContent = tr(localStateKey);
+  if (accountStateKey) $("account").textContent = tr(accountStateKey);
+  if (!$("fallback").hidden)
+    $("fallback").textContent = tr(
+      "No usable ChatGPT session detected. Enter a key above or select ChatGPT to sign in.",
+    );
+}
 // Curate only IDs returned by the connected provider. Never replace a
 // compatible saved model or infer a model's audio support from its name.
 function shortlist(list, saved) {
@@ -378,6 +464,7 @@ function shortlist(list, saved) {
 function populate(list, custom = false, saved = prefs.models[selected()]) {
   choices = list;
   allowCustom = custom;
+  emptyModelKey = "";
   const more = $("moreModels");
   more.hidden = list.length <= 6;
   more.textContent = expandedModels
@@ -452,15 +539,15 @@ async function checkModelSpeech() {
       : tr(descriptions[selected()]);
   refreshVoice();
   if (!usesWhisper()) return;
-  $("localState").textContent = tr("Checking local Whisper…");
+  setLocalState("Checking local Whisper…");
   const result = await dive
     .invoke("gatewayModels", selected())
     .catch(() => ({ speech: false }));
   if (ticket !== speechCheck || providerTicket !== generation) return;
   localSpeech = result.speech;
-  $("localState").textContent = localSpeech
-    ? tr("Whisper ready")
-    : tr("Text only · Start Whisper to use voice");
+  setLocalState(
+    localSpeech ? "Whisper ready" : "Text only · Start Whisper to use voice",
+  );
   refreshVoice();
 }
 $("liveVideo").onchange = () => {
@@ -605,9 +692,9 @@ async function loadProvider(login = false, detect = false, refresh = false) {
   $("fallback").hidden = true;
   $("codexGuide").hidden = true;
   $("login").hidden = true;
-  $("account").textContent = login
-    ? tr("Finish signing in in your browser…")
-    : tr("Checking ChatGPT…");
+  setAccountState(
+    login ? "Finish signing in in your browser…" : "Checking ChatGPT…",
+  );
   if (cred)
     $("keyLabel").textContent =
       id === "custom"
@@ -615,19 +702,7 @@ async function loadProvider(login = false, detect = false, refresh = false) {
         : tr("{provider} API key", { provider: names[id] });
   if (cred && id !== "custom" && !refresh) {
     $("key").disabled = !!cred.env;
-    $("key").placeholder = cred.env
-      ? tr("Using {variable}", { variable: cred.env })
-      : cred.saved
-        ? tr("Saved in your key store")
-        : id === "vercel"
-          ? tr("Paste your AI Gateway key")
-          : id === "gemini"
-            ? tr("Paste your Google AI Studio key")
-            : id === "openrouter" || id === "routerlive"
-              ? "sk-or-…"
-              : id === "trustedrouter"
-                ? "sk-tr-v1-…"
-                : "sk-…";
+    $("key").placeholder = providerKeyPlaceholder(id, cred);
     $("remove").hidden = !cred.saved || !!cred.env;
   }
   if (prefs.liveModels[id]) {
@@ -646,21 +721,18 @@ async function loadProvider(login = false, detect = false, refresh = false) {
     return;
   }
   if (gatewayProviders.includes(id)) {
-    $("localState").textContent = tr("Checking local Whisper…");
+    setLocalState("Checking local Whisper…");
     // A refresh keeps the menu, so an overlapping refresh still sees the pick.
     if (!refresh) {
       populate([]);
-      if (id !== "custom")
-        $("modelList").replaceChildren(
-          new Option(tr("Loading vision models…"), ""),
-        );
+      if (id !== "custom") setEmptyModel("Loading vision models…");
     }
     const result = await dive.invoke("gatewayModels", id);
     if (ticket !== generation) return;
     localSpeech = result.speech;
-    $("localState").textContent = localSpeech
-      ? tr("Whisper ready")
-      : tr("Text only · Start Whisper to use voice");
+    setLocalState(
+      localSpeech ? "Whisper ready" : "Text only · Start Whisper to use voice",
+    );
     if (id === "custom") {
       refreshVoice();
       return;
@@ -692,11 +764,11 @@ async function loadProvider(login = false, detect = false, refresh = false) {
     return;
   }
   if (localProviders.includes(id)) {
-    $("localState").textContent = tr("Checking local services…");
+    setLocalState("Checking local services…");
     const keepModel = refresh && id === "ollama";
     if (!keepModel) {
       populate([]);
-      $("modelList").replaceChildren(new Option(tr("Looking for models…"), ""));
+      setEmptyModel("Looking for models…");
     }
     const result = await dive.invoke("localModels", id);
     if (ticket !== generation) return;
@@ -704,13 +776,14 @@ async function loadProvider(login = false, detect = false, refresh = false) {
     const mini = id === "minicpm";
     const models =
       mini && !result.error ? [prefs.models.minicpm] : result.models;
-    $("localState").textContent =
-      tr(result.error) ||
-      (mini
-        ? tr("Live server ready · On this computer")
-        : result.speech
-          ? tr("Whisper ready")
-          : tr("Text only · Start Whisper to use voice"));
+    setLocalState(
+      result.error ||
+        (mini
+          ? "Live server ready · On this computer"
+          : result.speech
+            ? "Whisper ready"
+            : "Text only · Start Whisper to use voice"),
+    );
     // Read the draft after discovery so edits made during Refresh survive.
     const picked = keepModel && modelId();
     populate(
@@ -718,22 +791,21 @@ async function loadProvider(login = false, detect = false, refresh = false) {
       id === "ollama",
       picked || undefined,
     );
-    if (!models.length && id !== "ollama")
-      $("modelList").replaceChildren(new Option(tr("No model connected"), ""));
+    if (!models.length && id !== "ollama") setEmptyModel("No model connected");
     return;
   }
   populate([]);
-  $("modelList").add(new Option(tr("Checking available models…"), ""));
+  setEmptyModel("Checking available models…");
   if (id === "chatgpt") checkModelSpeech();
   let list = [],
-    reason = "";
+    reasonKey = "";
   try {
     list =
       id === "chatgpt"
         ? await dive.invoke("account", login)
         : await dive.invoke("routerModels");
   } catch (e) {
-    reason = tr(message(e));
+    reasonKey = message(e);
   }
   if (ticket !== generation) return;
   if (id === "chatgpt") {
@@ -748,13 +820,15 @@ async function loadProvider(login = false, detect = false, refresh = false) {
       await loading;
       return;
     }
-    $("account").textContent = list.length
-      ? tr("Connected to ChatGPT")
-      : reason || tr("Sign in to load your models.");
+    setAccountState(
+      list.length
+        ? "Connected to ChatGPT"
+        : reasonKey || "Sign in to load your models.",
+    );
     $("login").hidden = !!list.length;
-    $("codexGuide").hidden = !!list.length || !reason;
+    $("codexGuide").hidden = !!list.length || !reasonKey;
     if (!list.length) {
-      $("modelList").replaceChildren(new Option(tr("No available models"), ""));
+      setEmptyModel("No available models");
       return;
     }
   }
@@ -794,10 +868,8 @@ function isReady(name, state) {
   // Never let an old successful media test mask a macOS grant that was revoked.
   return state === "ready" || (state === "test" && tested.has(name));
 }
-async function refreshPermissions() {
-  const p = await dive.invoke("permissions");
-  prefs.permissions = p;
-  refreshVoice();
+function renderPermissions(p) {
+  if (!p) return;
   $("inputName").textContent =
     prefs.platform === "darwin" ? tr("Accessibility") : tr("Desktop control");
   $("inputDetail").textContent = tr(p.detail);
@@ -837,6 +909,12 @@ async function refreshPermissions() {
         : isReady("screen", p.screen)
           ? tr("Desktop control still needs access.")
           : tr("Check both desktop permissions.");
+}
+async function refreshPermissions() {
+  const p = await dive.invoke("permissions");
+  prefs.permissions = p;
+  refreshVoice();
+  renderPermissions(p);
   buttons();
 }
 async function checkPermission(name, repair = false) {
@@ -1305,9 +1383,14 @@ $("uiLanguage").onchange = async () => {
       : prefs.credentials.api?.saved
         ? tr("Using saved key")
         : tr("OpenAI API key");
-    loadLanguages($("language").value);
+    loadLanguages($("language").value || prefs.language);
     if ($("speed").options[0]?.value === "")
       $("speed").options[0].textContent = tr("Use Codex settings");
+    relabelProvider();
+    renderPermissions(prefs.permissions);
+    refreshUpdateStatus();
+    if (!$("continueTask").hidden)
+      $("continueTask").textContent = tr("Continue");
     updateLanguage();
     updateReplyVoices();
     showReviewHint();

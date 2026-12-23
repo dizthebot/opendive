@@ -4,11 +4,13 @@ let catalog,
   mode = "overview",
   current,
   running = false,
-  localeReady = false;
+  localeReady = false,
+  statusKey = "";
 const call = window.studio;
 document.body.classList.toggle("mac", window.studioPlatform === "darwin");
 const views = ["overview", "apps", "tools"];
-function status(text) {
+function status(text, key = "") {
+  statusKey = key;
   $("status").textContent = text;
 }
 function output(text) {
@@ -119,7 +121,13 @@ function applyLocale({ locale, messages }) {
       ? tr("Find an installed application")
       : tr("Find a tool, e.g. scroll");
   if (catalog) applyCatalogLabels();
-  else if (!running) $("connection").textContent = tr("Unavailable");
+  else
+    $("connection").textContent = running
+      ? tr("Connecting…")
+      : tr("Unavailable");
+  if (statusKey) $("status").textContent = tr(statusKey);
+  for (const img of $("output").querySelectorAll("img"))
+    img.alt = tr("Cua Driver result");
   if (mode === "overview") return;
   updateCount();
   if (!current) {
@@ -161,7 +169,10 @@ async function load(next) {
   $("tool").hidden = $("run").hidden = true;
   $("output").replaceChildren();
   lock(true);
-  status(mode === "overview" ? "" : tr("Loading…"));
+  status(
+    mode === "overview" ? "" : tr("Loading…"),
+    mode === "overview" ? "" : "Loading…",
+  );
   $("connection").textContent = tr("Connecting…");
   $("connection").classList.remove("online");
   $("version").textContent = "Cua Driver";
@@ -211,7 +222,7 @@ for (const b of document.querySelectorAll("[data-help]"))
 $("run").onclick = async () => {
   if (!current || running) return;
   lock(true);
-  status(tr("Waiting for Cua Driver…"));
+  status(tr("Waiting for Cua Driver…"), "Waiting for Cua Driver…");
   $("output").replaceChildren();
   try {
     if (mode === "apps") status(await call("launch", current.index));
@@ -219,7 +230,8 @@ $("run").onclick = async () => {
       const args = $("args").value;
       JSON.parse(args);
       const r = await call("run", { name: current.name, args });
-      status(r.error ? tr("Tool refused the request") : tr("Result"));
+      const key = r.error ? "Tool refused the request" : "Result";
+      status(tr(key), key);
       output(r.text);
       for (const url of r.images || []) {
         const img = document.createElement("img");

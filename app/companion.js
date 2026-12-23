@@ -156,7 +156,7 @@ const companion = (() => {
       for (const s of active.steps.slice(-3))
         line(
           name(s),
-          s.state,
+          tr(s.state),
           s.duration == null ? "" : time(s.duration),
           s.state === "Verified",
         );
@@ -170,7 +170,7 @@ const companion = (() => {
           : task.provider;
         line(
           text,
-          task.status,
+          tr(task.status),
           task.elapsed == null ? "" : time(task.elapsed),
           task.status === "Verified",
         );

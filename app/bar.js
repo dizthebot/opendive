@@ -143,6 +143,8 @@ function refresh() {
       ? tr("End voice")
       : tr("Start voice");
   $("go").setAttribute("aria-label", $("go").title);
+  $("fold").title = folded ? tr("Expand bar") : tr("Minimize bar");
+  $("fold").setAttribute("aria-label", $("fold").title);
   $("stop").hidden = !busy && !voice && !playback.active;
   $("micToggle").hidden = !voice;
   $("micToggle").classList.toggle("muted", muted);
@@ -230,6 +232,12 @@ function showApprovalReset(requested, saved) {
         "Connection changed. Action approval was reset to Ask for sensitive actions. You can change it in Settings.",
       ),
     );
+}
+let updateProgressText = "";
+function refreshUpdateStatus() {
+  if (prefs?.windowsStore) return;
+  $("updateStatus").textContent =
+    updateProgressText || tr("Updates from GitHub");
 }
 let previousReply = "",
   answerReady = false;
@@ -676,7 +684,8 @@ async function media(kind, arg, fresh = false) {
 dive.on("ui", async (name, data) => {
   if (name === "updateProgress") {
     $("checkUpdates").disabled = !!data;
-    $("updateStatus").textContent = data || tr("Updates from GitHub");
+    updateProgressText = data || "";
+    refreshUpdateStatus();
     return;
   }
   switch (name) {

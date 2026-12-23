@@ -132,6 +132,8 @@ const settingsNav = (() => {
       button.replaceChildren(icon, title);
       heading.textContent = title;
     }
+    if ($("languageHint").title)
+      $("languageHint").title = tr("Voice options depend on your connection.");
   }
   function show(name) {
     if (!panes.size) return;
