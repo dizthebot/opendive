@@ -39,6 +39,10 @@ With ChatGPT and GPT-Live 1.2 enabled, OpenAI receives the main screen and mic t
 
 **Remember what I point to** is optional and off by default. It includes a small frame from the shared video near the first transcript fragment in the delegated ChatGPT request. The model also gets a fresh screen. The earlier picture helps identify what you meant if the screen changed as you spoke. It is never used as the current control map. Availability and timing depend on the provider.
 
+**Change request** is also available while an action awaits approval. It dismisses the old prompt. Type the correction and check the new proposal. Input already delivered to another application cannot be undone by changing the request.
+
+If a connection drops during a task, **Continue** can appear for two minutes. Choose it to inspect the current state and resume unfinished work. OpenDive keeps the request and a temporary record of dispatched actions in memory to guard against duplicates. The checkpoint expires when you change provider or workspace, clear history, start another task or press Stop. If you see **Check result**, inspect the application before repeating any action.
+
 ## Review and reuse
 
 - Replies appear in the bar. If **Show reply captions** is on, a short preview can appear while the bar is minimized. Expanding it clears that preview.
