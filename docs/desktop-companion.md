@@ -1,8 +1,8 @@
 # OpenDive desktop companion
 
-The companion opens after setup. Switch to the compact toolbar with the rectangle next to Settings. The arrow folds it into a small microphone bar. Your layout choice stays on this computer.
+The companion opens after setup. Choose a mode with the button below the prompt. The clock opens **History**. Switch to the compact toolbar with the rectangle next to Settings. The arrow folds it into a small microphone bar. Your layout choice stays on this computer.
 
-<img width="400" src="screenshots/companion.png" alt="Desktop companion showing two steps, a Stop button and Change request">
+<img width="400" src="screenshots/companion.png" alt="Desktop companion showing the current step, a Stop button and Change request">
 
 <img width="472" src="screenshots/toolbar.png" alt="Compact toolbar with a request to save the diagram">
 
@@ -41,6 +41,7 @@ With ChatGPT and GPT-Live 1.2 enabled, OpenAI receives the main screen and mic t
 
 ## Review and reuse
 
+- Replies appear in the bar. If **Show reply captions** is on, a short preview can appear while the bar is minimized. Expanding it clears that preview.
 - Open **History** to check step names, elapsed time and reported usage in this session. A dispatched click alone does not prove that the app saved a change.
 - Use **Copy** to copy an answer. **Insert** sends a finished answer as literal text through Drive's guarded typing path. Check which field will receive it.
 - **Memory → App notes** stores short preferences locally. If enabled, notes go to the model only for a matching application name selected in Background. Different windows of the same app can match. Keep sensitive data out of notes. Switching providers disables sharing.
