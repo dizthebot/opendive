@@ -462,3 +462,64 @@ test("a gateway ending after selecting a moved target cannot put an unverified D
   assert.equal(result.status, "Check result");
   assert.deepEqual(bot.history, []);
 });
+
+test("one fresh decision can finish a moved target without replaying the selection", async () => {
+  const { Journal, Recovery } = require("../app/tasks");
+  const { reviewCompletion, turnOutcome } = require("../app/turn-result");
+  const journal = new Journal(),
+    recovery = new Recovery(),
+    task = journal.start("vercel");
+  const goal = "Select the project and apply the requested change";
+  const click = (y) => ({ action: "click", x: 100, y });
+  const replies = [
+    tool([click(10)], "stale"),
+    tool([click(200)], "select"),
+    reply({ content: "premature answer" }),
+    tool([click(300)], "apply"),
+    reply({ content: "final answer" }),
+  ];
+  let frames = 0;
+  const effects = [],
+    answers = [];
+  const bot = client(
+    async (_, options) => {
+      const { messages } = JSON.parse(options.body);
+      assert.doesNotMatch(options.body, /premature answer/);
+      if (replies.length === 2) {
+        assert.match(messages.at(-1).content[0].text, /distinct safe action/);
+        assert.match(messages.at(-1).content.at(-1).image_url.url, /frame4$/);
+        assert.throws(() => recovery.assertFresh(click(200)), {
+          code: "ALREADY_SENT",
+        });
+      }
+      return replies.shift();
+    },
+    {
+      frame: async () => "data:image/jpeg;base64,frame" + ++frames,
+      observe: () => journal.observation()?.(),
+      reviewCompletion: () => reviewCompletion(task, goal, recovery),
+      act: async ([step]) => {
+        const start = task.steps.length;
+        const entry = journal.step(step);
+        if (!start) entry.state = "Replanning";
+        else {
+          recovery.assertFresh(step);
+          recovery.remember(entry, step);
+          effects.push(step.y);
+          entry.state = "Sent";
+        }
+        journal.checkpoint(task, start, [step]);
+      },
+      done: (answer) => {
+        answers.push(answer);
+        return turnOutcome(task, false).accepted;
+      },
+    },
+  );
+  await bot.ask(goal);
+  assert.deepEqual(effects, [200, 300]);
+  assert.deepEqual(answers, ["final answer"]);
+  assert.equal(frames, 5);
+  assert.equal(task.reviewed, true);
+  assert.deepEqual(bot.history, []);
+});

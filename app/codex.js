@@ -189,7 +189,7 @@ class Subscription {
     this.generation = 0;
     this.rate = this.localVoice ? 16000 : 24000;
     this.server = new Transport();
-    this.server.onError = (message) => this.fail(message);
+    this.server.onError = (message) => this.fail(message, true);
     this.server.onEvent = (msg) => {
       const g = this.generation;
       this.receive(msg).catch((e) => {
@@ -273,9 +273,15 @@ class Subscription {
     this.speech.push(bytes);
   }
   askWithReference(text, reference) {
-    return this.ask(text, undefined, undefined, undefined, reference);
+    return this.startTurn(text, { reference });
   }
-  async ask(text, audio, pending, revision, reference) {
+  ask(text, audio, pending, revision) {
+    return this.startTurn(text, { audio, pending, revision });
+  }
+  async startTurn(
+    text,
+    { audio, pending, revision, reference, reviewRounds = 0 },
+  ) {
     if (this.closed) return;
     const g = this.generation;
     const local = audio && this.localVoice;
@@ -324,7 +330,7 @@ class Subscription {
       if (this.closed || g !== this.generation) return;
       this.arm();
     }
-    if (this.localVoice && text) this.goalKnown?.(text);
+    if (!reviewRounds && this.localVoice && text) this.goalKnown?.(text);
     this.status("Looking…");
     const url = await this.frame();
     if (this.closed || g !== this.generation) return;
@@ -376,7 +382,7 @@ class Subscription {
     this.current = {
       id: turn.id,
       reply: "",
-      rounds: 0,
+      rounds: reviewRounds,
       lastFrame: frameHash(url),
       frameChanged: false,
     };
@@ -390,6 +396,7 @@ class Subscription {
       if (this.current === active)
         this.fail(
           "ChatGPT stopped responding. Check your connection and try again.",
+          true,
         );
     }, turnTimeout);
     this.timer.unref?.();
@@ -418,6 +425,11 @@ class Subscription {
     }
     this.deadline(active);
     if (method === "error") {
+      const lost = p.error?.codexErrorInfo?.responseStreamDisconnected;
+      // The server can reconnect transparently before any tool is called.
+      // Once a call is in flight, a new stream cannot prove its delivery.
+      if (lost && (!p.willRetry || active.rounds))
+        return this.fail("Lost the connection to Codex.", true);
       if (p.willRetry) {
         this.status("Reconnecting to ChatGPT…");
         return;
@@ -439,6 +451,15 @@ class Subscription {
       if (!native.supports(this.tools, p.tool)) throw Error("Unknown tool");
       if (++active.rounds > toolLimit(this)) throw Error(limitMessage);
       if (active.pending) {
+        // Keep a valid sibling visible to the next decision without ever
+        // queuing input against the observation that preceded this action.
+        const skippedPlan = native.plan(
+          this.tools,
+          p.tool,
+          p.arguments,
+          this.defer,
+        );
+        if (skippedPlan.steps) this.defer?.(skippedPlan.steps);
         this.server.send({
           id,
           result: {
@@ -536,6 +557,12 @@ class Subscription {
       this.deadline(null);
       if (p.turn?.status !== "completed")
         throw Error(p.turn?.error?.message || "ChatGPT request interrupted.");
+      const review =
+        active.rounds &&
+        active.rounds < toolLimit(this) &&
+        this.reviewCompletion?.();
+      if (review)
+        return this.startTurn(review, { reviewRounds: active.rounds });
       if (active.reply.trim()) this.done(active.reply, true);
       else unconfirmed(this, active.rounds);
     }
@@ -563,10 +590,10 @@ class Subscription {
     this.current = null;
     this.server.close();
   }
-  fail(message) {
+  fail(message, disconnected = false) {
     if (!this.closed) {
       this.close();
-      this.error(message);
+      this.error(message, disconnected);
     }
   }
 }

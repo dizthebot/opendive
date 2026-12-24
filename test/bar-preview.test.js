@@ -503,3 +503,58 @@ test("typed requests show the phase once and keep streamed replies visible", asy
   assert.equal(elements.get("response").hidden, false);
   await ui("busy", false);
 });
+
+test("revocation, replacement and cancellation drop a frame waiting for playback", async () => {
+  for (const boundary of ["revoke", "reset", "cancel", "release"]) {
+    const started = Promise.withResolvers(),
+      resume = Promise.withResolvers();
+    const tracks = [];
+    let stopped = 0;
+    const { sent, ui } = loadBar({
+      getDisplayMedia: async () => {
+        const track = { stop: () => stopped++ };
+        tracks.push(track);
+        return { getTracks: () => [track], getVideoTracks: () => [track] };
+      },
+      play: async () => {
+        if (tracks.length === 1) {
+          started.resolve();
+          await resume.promise;
+        }
+      },
+    });
+    const first = ui("media", { id: 1, kind: "frame" });
+    await started.promise;
+    if (boundary === "revoke") {
+      tracks[0].onended();
+      assert.equal(stopped, 1);
+      assert.deepEqual(sent, [["stop"]]);
+    } else await ui(boundary);
+    if (boundary !== "cancel") await ui("media", { id: 2, kind: "frame" });
+    resume.resolve();
+    await first;
+    if (boundary === "cancel") await ui("media", { id: 2, kind: "frame" });
+    assert.deepEqual(
+      sent.filter((m) => m[0] === "result"),
+      [["result", 2, "data:"]],
+    );
+    if (tracks.length > 1) tracks[0].onended();
+    assert.equal(
+      sent.filter((m) => m[0] === "stop").length,
+      Number(boundary === "revoke"),
+    );
+    await ui("reset");
+    assert.equal(stopped, tracks.length);
+  }
+});
+test("a typed correction is available while an outdated approval is visible", async () => {
+  const { elements, sent, ui } = loadBar();
+  await ui("busy", true);
+  await ui("editable", true);
+  await ui("review", true);
+  const edit = elements.get("editTask");
+  assert.equal(edit.hidden, false);
+  assert.equal(edit.textContent, "Change request");
+  edit.onclick();
+  assert.deepEqual(sent.at(-1), ["revise"]);
+});

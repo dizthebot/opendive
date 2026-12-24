@@ -74,3 +74,35 @@ test("a suspended app cannot revive a ticket past its deadline", (t) => {
   t.mock.method(Date, "now", () => later);
   assert.equal(c.take(1, true, "chatgpt", scope), undefined);
 });
+
+test("a transport loss seals dispatched input, including a partial native batch, without blocking unsent work", () => {
+  const recovery = new Recovery();
+  const press = { action: "press", text: "enter" };
+  const click = { action: "click", x: 300, y: 400 };
+  const type = { action: "type", text: "private" };
+  recovery.remember({ state: "Sent" }, click);
+  recovery.remember({ state: "Dispatching" }, type);
+  recovery.remember({ state: "Skipped" }, press);
+  const batch = (...steps) => ({
+    action: "cua",
+    text: JSON.stringify({
+      tool: "run_steps",
+      arguments: { pid: 7, window_id: 9, steps },
+    }),
+  });
+  const first = { tool: "click", args: { name: "First" } },
+    second = { tool: "click", args: { name: "Second" } };
+  recovery.remember(
+    { state: "Unconfirmed", sequence: { attempted: 1 } },
+    batch(first, second),
+  );
+  const saved = checkpoint(task, goal, "chatgpt", scope, recovery);
+  assert(saved.recovery.resuming);
+  for (const s of [click, type, batch(first)])
+    assert.throws(() => saved.recovery.assertFresh(s), {
+      code: "ALREADY_SENT",
+    });
+  for (const s of [press, batch(second), { ...type, text: "different" }])
+    saved.recovery.assertFresh(s);
+  assert.doesNotMatch(prompt(saved), /private|enter|First/);
+});

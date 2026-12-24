@@ -755,3 +755,40 @@ test("Realtime sends a fresh full image after an inconclusive drag and accepts a
   client.close();
   guard.reset();
 });
+test("transport loss during a Live tool marks a recoverable interruption and ignores late replies", async () => {
+  for (const code of [1006, 1008]) {
+    const late = Promise.withResolvers(),
+      errors = [];
+    const { client, ws } = setup({
+      act: () => late.promise,
+      error: (_, lost) => errors.push(lost),
+    });
+    ws.open();
+    await client.ask("Finish the draft");
+    const work = client.receive({
+      type: "response.done",
+      response: {
+        metadata: { turn: "1" },
+        status: "completed",
+        output: [
+          {
+            type: "function_call",
+            name: "desktop",
+            call_id: "first",
+            arguments: JSON.stringify({
+              steps: [{ action: "click", x: 100, y: 100 }],
+            }),
+          },
+        ],
+      },
+    });
+    await tick();
+    ws.emit("close", code);
+    const count = ws.sent.length;
+    late.resolve("late");
+    await work;
+    assert.deepEqual(errors, [code === 1006]);
+    assert.equal(ws.sent.length, count);
+    assert.deepEqual(client.queue, []);
+  }
+});

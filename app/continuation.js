@@ -50,11 +50,12 @@ function checkpoint(task, goal, provider, scope, recovery, pending) {
     goal.length > 8000
   )
     return;
+  pending?.interrupt(task);
   return {
     goal,
     provider,
     scope,
-    recovery,
+    recovery: recovery?.preserve(),
     pending,
     evidence: nextStep(task),
   };

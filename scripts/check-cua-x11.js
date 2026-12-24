@@ -138,6 +138,32 @@ async function exercise() {
       text,
     );
     console.log("Corrected model step typed exactly once through Cua on X11.");
+    // An independent edit arrives after the proposed input was observed.
+    // The stale keystrokes must never reach the native driver.
+    const beforeEdit = await capture();
+    await guard.observe(beforeEdit);
+    const stale = await guard.before(type, check, {
+      checkAtDispatch: true,
+      model: true,
+    });
+    const edit = " independent edit by the operator";
+    await win.webContents.insertText(edit);
+    guard.read = capture;
+    await assert.rejects(
+      nativeStep(cua, type, null, bounds, guard.signal, () =>
+        guard.checkKeyboard(stale, type, check),
+      ),
+      { beforeInput: true },
+    );
+    assert.equal(
+      await win.webContents.executeJavaScript(
+        'document.getElementById("field").value',
+      ),
+      text + edit,
+    );
+    console.log(
+      "Concurrent field edit preserved before native dispatch on X11.",
+    );
   } finally {
     await cua.close();
   }

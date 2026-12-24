@@ -1665,6 +1665,7 @@ app
       true,
       "Recording must release both screens and leave voice running",
     );
+    await require("./smoke-capture")(run, check);
     // Route a synthetic screenshot through the real command without replacing
     // the user's clipboard. Verify the PNG carried by Electron's ClipboardItem.
     // This test records a canvas. Keep actual pointer and keyboard activity

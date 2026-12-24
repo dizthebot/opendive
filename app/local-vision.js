@@ -1,6 +1,6 @@
 const { requestModel } = require("./live-recovery");
 const { toolLimit, limitMessage, unconfirmed } = require("./turn-result");
-const { conversation, remember } = require("./conversation");
+const { conversation, remember, scopedHistory } = require("./conversation");
 const {
   LocalCommands,
   validate,
@@ -195,8 +195,8 @@ class LocalVision {
       if (signal.aborted) return;
       const target = pointTarget(text, this.language, 160)?.label;
       const studio = this.provider === "studio";
-      const dialogue =
-        !target && conversation(text, this.history, this.preferences);
+      const history = scopedHistory(this);
+      const dialogue = !target && conversation(text, history, this.preferences);
       const messages =
         dialogue ||
         (target
@@ -215,7 +215,7 @@ class LocalVision {
                   " Preferences: " +
                   this.preferences,
               },
-              ...this.history,
+              ...history,
             ]);
       let rejected = false,
         acted = false,
@@ -293,6 +293,14 @@ class LocalVision {
         if (!steps.length) {
           if (!acted && !answer.trim())
             throw Error("Missing local model response.");
+          if (
+            acted &&
+            i < toolLimit(this) &&
+            (retry = this.reviewCompletion?.())
+          ) {
+            messages.pop();
+            continue;
+          }
           return this.answer(text, answer);
         }
         if (i >= toolLimit(this)) throw Error(limitMessage);

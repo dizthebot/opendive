@@ -188,3 +188,35 @@ test("a discarded wait cannot silence an answer or erase a blocked edit", () => 
   assert.equal(workspace.planNotice(task), "");
   assert.equal(task.remainingReason, undefined);
 });
+
+test("completion review needs a known gap and never overrides a denied or uncertain dispatch", () => {
+  const { reviewCompletion } = require("../app/turn-result");
+  const { Recovery } = require("../app/tasks");
+  const request = "Finish the edits";
+  const sent = { state: "Sent", action: "click" };
+  const task = { steps: [sent], remaining: ["type"] };
+  const guard = new Recovery();
+  for (const change of [
+    { remaining: [] },
+    { denied: true },
+    { uncertainInput: true },
+    { simulation: true },
+    { steps: [{ state: "Unconfirmed" }, sent] },
+    { steps: [{ state: "Dispatching" }] },
+    {
+      remaining: [],
+      recoveredAt: 1,
+      needsVerification: true,
+      steps: [sent, sent],
+    },
+  ]) {
+    assert.equal(
+      reviewCompletion({ ...task, ...change }, request, guard),
+      undefined,
+    );
+  }
+  assert.equal(guard.resuming, undefined);
+  assert.match(reviewCompletion(task, request, guard), /Finish the edits/);
+  assert.equal(reviewCompletion(task, request, guard), undefined);
+  assert.equal(guard.resuming, true);
+});

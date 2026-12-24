@@ -3,11 +3,11 @@
 const { app, BrowserWindow } = require("electron");
 const { setTimeout: wait } = require("node:timers/promises");
 const { randomInt } = require("node:crypto");
-const { Journal } = require("../app/tasks");
+const { Journal, Recovery } = require("../app/tasks");
 const { hints } = require("../app/controls/map");
 const { nextStep } = require("../app/workspace");
-const { reminder } = require("../app/turn-result");
-const { score, summarize } = require("./bench-results");
+const { reminder, reviewCompletion } = require("../app/turn-result");
+const { score, summarize, localEndpoint } = require("./bench-results");
 const { cases, challenges } = require("./bench-tasks");
 const { createAgent } = require("../app/agent");
 const { readKey, defaults } = require("../app/providers");
@@ -73,7 +73,7 @@ function install({ app, names, controls, code, stages, delayed }) {
   window.reorder = () => show(app, stages[0].slice(1).reverse());
   show(app, stages ? stages[0].slice(1) : names);
 }
-async function run(win, t, provider, model, key) {
+async function run(win, t, provider, model, key, timeoutMs) {
   const code = String(randomInt(10000, 100000)),
     web = win.webContents;
   await web.executeJavaScript(
@@ -81,6 +81,7 @@ async function run(win, t, provider, model, key) {
   );
   const result = Promise.withResolvers();
   const expected = t.stages?.map(([target]) => target) || [t.name, t.action];
+  const recovery = new Recovery();
   const journal = new Journal(),
     task = journal.start(provider);
   let moved = false,
@@ -108,11 +109,12 @@ async function run(win, t, provider, model, key) {
       .join("\n");
   };
   let count = 0,
+    modelCalls = 0,
     firstMs,
     client,
     closed = false,
     frames = 0;
-  const timer = setTimeout(() => result.resolve("timeout"), 60000);
+  const timer = setTimeout(() => result.resolve("timeout"), timeoutMs);
   const started = performance.now();
   let firstCorrectMs;
   const elapsed = () => Math.round(performance.now() - started);
@@ -152,6 +154,15 @@ async function run(win, t, provider, model, key) {
           await web.executeJavaScript("window.reorder()");
           journal.step(s).state = "Replanning";
           return "List moved. Input skipped. Inspect the new screen.";
+        }
+        if (recovery.resuming) {
+          try {
+            recovery.assertFresh(s);
+          } catch (error) {
+            if (error.code !== "ALREADY_SENT") throw error;
+            journal.step(s).state = "Duplicate skipped";
+            return "Input already sent. Inspect the result without repeating it.";
+          }
         }
         const index = (await chosen()).length;
         const field = t.stages?.[index]?.length === 1;
@@ -219,6 +230,9 @@ async function run(win, t, provider, model, key) {
       }
       return "Check the updated screen.";
     } finally {
+      task.steps
+        .slice(start)
+        .forEach((entry, i) => recovery.remember(entry, steps[i]));
       journal.checkpoint(task, start, steps);
     }
   };
@@ -263,12 +277,17 @@ async function run(win, t, provider, model, key) {
         {
           provider,
           model,
+          ...(provider === "custom" && {
+            baseUrl: localEndpoint(),
+            onModelRequest: () => modelCalls++,
+          }),
           preferences:
             "Use only screen coordinates. No external actions. Continue through the original request, checking each new screenshot before the next action. Do not stop after the first change. Use visible controls, and report a result only when verified.",
           frame,
           selected: (id) => (selectedModel = id),
           observe,
           defer: (steps) => journal.defer(steps),
+          reviewCompletion: () => reviewCompletion(task, t.request, recovery),
           act,
           arm() {},
           status() {},
@@ -298,7 +317,9 @@ async function run(win, t, provider, model, key) {
       changes: expected.map((x, i) => (observed[i] === x ? changes[i] : null)),
       missed,
       replans: Number(moved),
+      reviewed: !!task.reviewed,
       selectedModel,
+      ...(provider === "custom" && { modelCalls }),
       labels,
       completed: observed.filter((value, i) => value === expected[i]).length,
       required: expected.length,
@@ -313,11 +334,15 @@ async function run(win, t, provider, model, key) {
 async function benchmark(
   provider,
   model = defaults[provider],
-  key = provider && readKey(provider, {}, null),
+  key = provider && provider !== "custom" && readKey(provider, {}, null),
   limit = 50,
   stress = false,
 ) {
-  if (
+  if (provider === "custom") {
+    localEndpoint();
+    key = "";
+    if (!model) throw Error("Provide the local vision model ID.");
+  } else if (
     provider &&
     (!Object.hasOwn(defaults, provider) ||
       (!key && !["studio", "ollama", "chatgpt"].includes(provider)))
@@ -325,6 +350,14 @@ async function benchmark(
     throw Error("Provide an available model and credentials.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 50)
     throw Error("Invalid limit");
+  const selected = process.env.OPENDIVE_BENCH_CASE;
+  const timeoutMs = Number(process.env.OPENDIVE_BENCH_TIMEOUT_MS || 60000);
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 600000)
+    throw Error("Set a benchmark timeout between 1000 and 600000 ms.");
+  const tasks = (stress ? challenges() : cases())
+    .filter((t) => !selected || t.id === Number(selected))
+    .slice(0, limit);
+  if (!tasks.length) throw Error("No matching benchmark case.");
   const win = new BrowserWindow({
     width: 900,
     height: 600,
@@ -336,8 +369,8 @@ async function benchmark(
   const rows = [];
   try {
     await win.loadURL("data:text/html," + encodeURIComponent(page));
-    for (const task of (stress ? challenges() : cases()).slice(0, limit)) {
-      const row = await run(win, task, provider, model, key);
+    for (const task of tasks) {
+      const row = await run(win, task, provider, model, key, timeoutMs);
       console.log(JSON.stringify(row));
       rows.push(row);
     }
@@ -345,6 +378,8 @@ async function benchmark(
       ...summarize(rows),
       provider: provider || "fixture-only",
       model: model || null,
+      timeoutMs,
+      ...(selected && { caseId: Number(selected) }),
       suite: stress ? "stress" : "standard",
     };
     console.log(JSON.stringify(summary));

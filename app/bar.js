@@ -39,6 +39,7 @@ let transcribed = false,
   display,
   opening,
   displayVersion = 0,
+  mediaVersion = 0,
   version = 0;
 const video = document.createElement("video");
 video.muted = true;
@@ -356,6 +357,7 @@ $("whisperCheck").onclick = async () => {
 };
 function release() {
   version++;
+  mediaVersion++;
   releaseDisplay();
 }
 function releaseDisplay() {
@@ -607,7 +609,10 @@ function capture() {
     }
     display = s;
     s.getVideoTracks()[0].onended = () => {
-      if (s === display) dive.send("stop");
+      if (s !== display) return;
+      // Revoke pending frames immediately, before the round trip through main.
+      release();
+      dive.send("stop");
     };
     video.srcObject = s;
     await video.play();
@@ -620,19 +625,21 @@ function capture() {
   return attempt;
 }
 const frameCanvas = document.createElement("canvas");
-async function media(kind, arg, fresh = false) {
+async function media(kind, arg, fresh = false, request = mediaVersion) {
   if (fresh) {
     // Bind every GNOME recording to a new verified source. Leave the voice
     // session and any newer recording alone on failure or cancellation.
     releaseDisplay();
     const current = displayVersion;
     try {
-      return await media(kind, arg);
+      return await media(kind, arg, false, request);
     } finally {
       if (current === displayVersion) releaseDisplay();
     }
   }
+  const source = displayVersion;
   await capture();
+  if (source !== displayVersion || request !== mediaVersion) return;
   // Wait for the compositor instead of sleeping after every input. An idle
   // screen may never deliver another video frame, so always bound the wait.
   if (kind === "frame" && arg === "next" && video.requestVideoFrameCallback) {
@@ -647,6 +654,7 @@ async function media(kind, arg, fresh = false) {
       }, 65);
     });
   }
+  if (source !== displayVersion || request !== mediaVersion) return;
   if (kind === "record") {
     const parts = [];
     const blob = await new Promise((resolve, reject) => {
@@ -808,18 +816,19 @@ dive.on("ui", async (name, data) => {
       release();
       break;
     case "cancel":
+      mediaVersion++;
       if (recorder?.state === "recording") recorder.stop();
       break;
-    case "media":
+    case "media": {
+      const request = mediaVersion;
       try {
-        dive.send(
-          "result",
-          data.id,
-          await media(data.kind, data.arg, data.fresh),
-        );
+        const value = await media(data.kind, data.arg, data.fresh, request);
+        if (request === mediaVersion) dive.send("result", data.id, value);
       } catch (e) {
-        dive.send("result", data.id, null, e.message);
+        if (request === mediaVersion)
+          dive.send("result", data.id, null, e.message);
       }
+    }
   }
 });
 input.focus();

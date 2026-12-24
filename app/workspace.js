@@ -118,9 +118,11 @@ function nextStep(task, nativeDesktop = false) {
       remaining.join(", ") +
       ". Check the original goal against the new screen. Use current targets only. Drop obsolete steps, preserve user edits and ask if uncertain. Never replay sent input or claim a skipped action succeeded. "
     : "";
-  const verify = needsVerification
-    ? "Check the final requested effect with verify_state if available. A new screen alone cannot confirm the goal. Continue only unfinished work. If verification is unavailable, explain what remains uncertain. Never repeat sent input. "
-    : "";
+  const verify = task.interruptedInput
+    ? "A previous input was interrupted after dispatch. Check its effect with verify_state when available. Do not repeat it or assume it worked. "
+    : needsVerification
+      ? "The target moved. A selection can open another step. Use the current controls to finish the original request. Never repeat sent input. Check the final effect with verify_state when available, otherwise look for visible confirmation. "
+      : "";
   if (!steps?.length) return discarded + verify;
   const last = steps.at(-1);
   const caution = steps.some((s) =>
