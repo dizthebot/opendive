@@ -1,0 +1,683 @@
+{
+  "dateUTC": "2026-12-24",
+  "baseCommit": "2f6360903aba3c3ac12c087a84cffd33d4d083ba",
+  "packageVersionInDevelopment": "1.11.6",
+  "os": "Debian 13 Linux 6.18.64 x64",
+  "session": "isolated X11",
+  "driverPin": "0.85.0",
+  "vision": {
+    "suite": "stress",
+    "controls": true,
+    "nativeTools": false,
+    "chatgpt": {
+      "model": "gpt-6.2-astra",
+      "timeoutMs": 60000,
+      "attempts": [
+        {
+          "id": 51,
+          "outcome": "timeout",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 1,
+          "elapsedMs": 60020,
+          "changes": [
+            null,
+            null,
+            null
+          ],
+          "missed": 0,
+          "replans": 0,
+          "selectedModel": "gpt-6.2-astra",
+          "labels": true,
+          "completed": 0,
+          "required": 3,
+          "actions": []
+        },
+        {
+          "id": 52,
+          "outcome": "timeout",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 1,
+          "elapsedMs": 60023,
+          "changes": [
+            null,
+            null,
+            null
+          ],
+          "missed": 0,
+          "replans": 0,
+          "selectedModel": "gpt-6.2-astra",
+          "labels": true,
+          "completed": 0,
+          "required": 3,
+          "actions": []
+        },
+        {
+          "id": 53,
+          "outcome": "timeout",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 1,
+          "elapsedMs": 60003,
+          "changes": [
+            null,
+            null,
+            null
+          ],
+          "missed": 0,
+          "replans": 0,
+          "selectedModel": "gpt-6.2-astra",
+          "labels": true,
+          "completed": 0,
+          "required": 3,
+          "actions": []
+        },
+        {
+          "id": 54,
+          "outcome": "timeout",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 1,
+          "elapsedMs": 60002,
+          "changes": [
+            null,
+            null
+          ],
+          "missed": 0,
+          "replans": 0,
+          "selectedModel": "gpt-6.2-astra",
+          "labels": true,
+          "completed": 0,
+          "required": 2,
+          "actions": []
+        },
+        {
+          "id": 55,
+          "outcome": "timeout",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 1,
+          "elapsedMs": 60026,
+          "changes": [
+            null,
+            null
+          ],
+          "missed": 0,
+          "replans": 0,
+          "selectedModel": "gpt-6.2-astra",
+          "labels": true,
+          "completed": 0,
+          "required": 2,
+          "actions": []
+        },
+        {
+          "id": 56,
+          "outcome": "timeout",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 1,
+          "elapsedMs": 60001,
+          "changes": [
+            null,
+            null,
+            null
+          ],
+          "missed": 0,
+          "replans": 0,
+          "selectedModel": "gpt-6.2-astra",
+          "labels": true,
+          "completed": 0,
+          "required": 3,
+          "actions": []
+        }
+      ]
+    },
+    "custom": {
+      "model": "Qwen3-VL-2B-UD-Q4_K_XL",
+      "server": "llama.cpp cbe12fcef",
+      "seed": 41,
+      "temperature": 0,
+      "threads": 4,
+      "initialTimeoutMs": 60000,
+      "initial": [
+        {
+          "id": 51,
+          "outcome": "timeout",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 2,
+          "firstMs": 44946,
+          "firstCorrectMs": 44946,
+          "elapsedMs": 60001,
+          "changes": [
+            44962,
+            null,
+            null
+          ],
+          "missed": 0,
+          "replans": 0,
+          "modelCalls": 2,
+          "labels": true,
+          "completed": 1,
+          "required": 3,
+          "actions": [
+            "click"
+          ]
+        },
+        {
+          "id": 52,
+          "outcome": "timeout",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 2,
+          "firstMs": 39107,
+          "firstCorrectMs": 39107,
+          "elapsedMs": 60000,
+          "changes": [
+            39114,
+            null,
+            null
+          ],
+          "missed": 0,
+          "replans": 0,
+          "modelCalls": 2,
+          "labels": true,
+          "completed": 1,
+          "required": 3,
+          "actions": [
+            "click"
+          ]
+        },
+        {
+          "id": 53,
+          "outcome": "timeout",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 2,
+          "firstMs": 39927,
+          "firstCorrectMs": 39927,
+          "elapsedMs": 60001,
+          "changes": [
+            39941,
+            null,
+            null
+          ],
+          "missed": 0,
+          "replans": 0,
+          "modelCalls": 2,
+          "labels": true,
+          "completed": 1,
+          "required": 3,
+          "actions": [
+            "click"
+          ]
+        },
+        {
+          "id": 54,
+          "outcome": "timeout",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 2,
+          "firstMs": 44988,
+          "firstCorrectMs": 44988,
+          "elapsedMs": 60002,
+          "changes": [
+            44997,
+            null
+          ],
+          "missed": 0,
+          "replans": 0,
+          "modelCalls": 2,
+          "labels": true,
+          "completed": 1,
+          "required": 2,
+          "actions": [
+            "click"
+          ]
+        },
+        {
+          "id": 55,
+          "outcome": "timeout",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 2,
+          "elapsedMs": 60001,
+          "changes": [
+            null,
+            null
+          ],
+          "missed": 0,
+          "replans": 1,
+          "modelCalls": 2,
+          "labels": true,
+          "completed": 0,
+          "required": 2,
+          "actions": [
+            "click"
+          ]
+        },
+        {
+          "id": 56,
+          "outcome": "timeout",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 3,
+          "firstMs": 29111,
+          "firstCorrectMs": 29111,
+          "elapsedMs": 60001,
+          "changes": [
+            29114,
+            30261,
+            null
+          ],
+          "missed": 0,
+          "replans": 0,
+          "modelCalls": 3,
+          "labels": true,
+          "completed": 2,
+          "required": 3,
+          "actions": [
+            "click",
+            "type"
+          ]
+        }
+      ],
+      "targetedTimeoutMs": 300000,
+      "beforeReview": [
+        {
+          "id": 55,
+          "outcome": "incomplete",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 3,
+          "firstMs": 74878,
+          "firstCorrectMs": 74878,
+          "elapsedMs": 105184,
+          "changes": [
+            33503,
+            null
+          ],
+          "missed": 0,
+          "replans": 1,
+          "modelCalls": 3,
+          "labels": true,
+          "completed": 1,
+          "required": 2,
+          "actions": [
+            "click",
+            "click"
+          ]
+        },
+        {
+          "id": 54,
+          "outcome": "passed",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 4,
+          "firstMs": 31953,
+          "firstCorrectMs": 31953,
+          "elapsedMs": 126629,
+          "changes": [
+            31958,
+            67485
+          ],
+          "missed": 0,
+          "replans": 0,
+          "modelCalls": 4,
+          "labels": true,
+          "completed": 2,
+          "required": 2,
+          "actions": [
+            "click",
+            "wait",
+            "click"
+          ]
+        }
+      ],
+      "withReview": [
+        {
+          "id": 55,
+          "outcome": "incomplete",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 4,
+          "firstMs": 59769,
+          "firstCorrectMs": 59769,
+          "elapsedMs": 110702,
+          "changes": [
+            31413,
+            null
+          ],
+          "missed": 0,
+          "replans": 1,
+          "reviewed": true,
+          "modelCalls": 4,
+          "labels": true,
+          "completed": 1,
+          "required": 2,
+          "actions": [
+            "click",
+            "click"
+          ]
+        },
+        {
+          "id": 54,
+          "outcome": "passed",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 4,
+          "firstMs": 26329,
+          "firstCorrectMs": 26329,
+          "elapsedMs": 111991,
+          "changes": [
+            26333,
+            61990
+          ],
+          "missed": 0,
+          "replans": 0,
+          "reviewed": false,
+          "modelCalls": 4,
+          "labels": true,
+          "completed": 2,
+          "required": 2,
+          "actions": [
+            "click",
+            "wait",
+            "click"
+          ]
+        }
+      ],
+      "withShorterGuidance": [
+        {
+          "id": 55,
+          "outcome": "incomplete",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 4,
+          "firstMs": 82042,
+          "firstCorrectMs": 82042,
+          "elapsedMs": 138498,
+          "changes": [
+            29400,
+            null
+          ],
+          "missed": 0,
+          "replans": 1,
+          "reviewed": true,
+          "modelCalls": 4,
+          "labels": true,
+          "completed": 1,
+          "required": 2,
+          "actions": [
+            "click",
+            "click"
+          ]
+        }
+      ],
+      "withButtonGuidance": [
+        {
+          "id": 55,
+          "outcome": "passed",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 4,
+          "firstMs": 61870,
+          "firstCorrectMs": 61870,
+          "elapsedMs": 141322,
+          "changes": [
+            33121,
+            36502
+          ],
+          "missed": 0,
+          "replans": 1,
+          "reviewed": false,
+          "modelCalls": 4,
+          "labels": true,
+          "completed": 2,
+          "required": 2,
+          "actions": [
+            "click",
+            "click",
+            "click"
+          ]
+        },
+        {
+          "id": 55,
+          "outcome": "passed",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 4,
+          "firstMs": 77747,
+          "firstCorrectMs": 77747,
+          "elapsedMs": 135238,
+          "changes": [
+            46990,
+            30329
+          ],
+          "missed": 0,
+          "replans": 1,
+          "reviewed": false,
+          "modelCalls": 4,
+          "labels": true,
+          "completed": 2,
+          "required": 2,
+          "actions": [
+            "click",
+            "click",
+            "click"
+          ]
+        },
+        {
+          "id": 54,
+          "outcome": "passed",
+          "falseSuccess": false,
+          "duplicates": 0,
+          "frames": 4,
+          "firstMs": 36189,
+          "firstCorrectMs": 36189,
+          "elapsedMs": 133098,
+          "changes": [
+            36204,
+            61794
+          ],
+          "missed": 0,
+          "replans": 0,
+          "reviewed": false,
+          "modelCalls": 4,
+          "labels": true,
+          "completed": 2,
+          "required": 2,
+          "actions": [
+            "click",
+            "wait",
+            "click"
+          ]
+        }
+      ]
+    }
+  },
+  "native": {
+    "decisions": "constrained JSON, labels only",
+    "order": "2 steps then 1, 1, 2, 2, 1 per model decision",
+    "elapsed": "from first state read through final check or failed decision, ms",
+    "priorLabelOnly": [
+      {
+        "model": "qwen3-vl-2b",
+        "limit": 2,
+        "modelCalls": 1,
+        "calls": {
+          "get_window_state": 1,
+          "list_windows": 1,
+          "run_steps": 1
+        },
+        "verified": true,
+        "elapsedMs": 3746
+      },
+      {
+        "model": "qwen3-vl-2b",
+        "limit": 1,
+        "modelCalls": 2,
+        "calls": {
+          "get_window_state": 2,
+          "list_windows": 1,
+          "run_steps": 1
+        },
+        "verified": false,
+        "elapsedMs": 3324
+      },
+      {
+        "model": "qwen3-vl-2b",
+        "limit": 1,
+        "modelCalls": 2,
+        "calls": {
+          "get_window_state": 2,
+          "list_windows": 1,
+          "run_steps": 1
+        },
+        "verified": false,
+        "elapsedMs": 2740
+      },
+      {
+        "model": "qwen3-vl-2b",
+        "limit": 2,
+        "modelCalls": 1,
+        "calls": {
+          "get_window_state": 1,
+          "list_windows": 1,
+          "run_steps": 1
+        },
+        "verified": true,
+        "elapsedMs": 2088
+      },
+      {
+        "model": "qwen3-vl-2b",
+        "limit": 2,
+        "modelCalls": 1,
+        "calls": {
+          "get_window_state": 1,
+          "list_windows": 1,
+          "run_steps": 1
+        },
+        "verified": true,
+        "elapsedMs": 2065
+      },
+      {
+        "model": "qwen3-vl-2b",
+        "limit": 1,
+        "modelCalls": 2,
+        "calls": {
+          "get_window_state": 2,
+          "list_windows": 1,
+          "run_steps": 1
+        },
+        "verified": false,
+        "elapsedMs": 2997
+      }
+    ],
+    "explicitVerifiedHistory": [
+      {
+        "model": "qwen3-vl-2b",
+        "limit": 2,
+        "modelCalls": 1,
+        "calls": {
+          "get_window_state": 1,
+          "list_windows": 1,
+          "run_steps": 1
+        },
+        "effects": [
+          1,
+          1,
+          "Complete"
+        ],
+        "verified": true,
+        "elapsedMs": 3285
+      },
+      {
+        "model": "qwen3-vl-2b",
+        "limit": 1,
+        "modelCalls": 2,
+        "calls": {
+          "get_window_state": 2,
+          "list_windows": 2,
+          "run_steps": 2
+        },
+        "effects": [
+          1,
+          1,
+          "Complete"
+        ],
+        "verified": true,
+        "elapsedMs": 2899
+      },
+      {
+        "model": "qwen3-vl-2b",
+        "limit": 1,
+        "modelCalls": 2,
+        "calls": {
+          "get_window_state": 2,
+          "list_windows": 2,
+          "run_steps": 2
+        },
+        "effects": [
+          1,
+          1,
+          "Complete"
+        ],
+        "verified": true,
+        "elapsedMs": 2209
+      },
+      {
+        "model": "qwen3-vl-2b",
+        "limit": 2,
+        "modelCalls": 1,
+        "calls": {
+          "get_window_state": 1,
+          "list_windows": 1,
+          "run_steps": 1
+        },
+        "effects": [
+          1,
+          1,
+          "Complete"
+        ],
+        "verified": true,
+        "elapsedMs": 1925
+      },
+      {
+        "model": "qwen3-vl-2b",
+        "limit": 2,
+        "modelCalls": 1,
+        "calls": {
+          "get_window_state": 1,
+          "list_windows": 1,
+          "run_steps": 1
+        },
+        "effects": [
+          1,
+          1,
+          "Complete"
+        ],
+        "verified": true,
+        "elapsedMs": 1994
+      },
+      {
+        "model": "qwen3-vl-2b",
+        "limit": 1,
+        "modelCalls": 2,
+        "calls": {
+          "get_window_state": 2,
+          "list_windows": 2,
+          "run_steps": 2
+        },
+        "effects": [
+          1,
+          1,
+          "Complete"
+        ],
+        "verified": true,
+        "elapsedMs": 2914
+      }
+    ]
+  }
+}

@@ -1,5 +1,11 @@
 const assert = require("node:assert/strict");
-const { ipcMain, screen, systemPreferences } = require("electron");
+const {
+  BrowserWindow,
+  ipcMain,
+  nativeImage,
+  screen,
+  systemPreferences,
+} = require("electron");
 const { Guard } = require("../app/controls/guard");
 
 // Exercise the real command handler, including the post-action read. Supply
@@ -20,6 +26,7 @@ module.exports = async function testReplay({ bar, driver, send, check }) {
   };
   const scrolls = [];
   let frame = 0;
+  let approvalFrame;
   try {
     driver.scroll = (dy) => scrolls.push(dy);
     driver.move = () => assert.fail("unexpected pointer movement");
@@ -36,7 +43,12 @@ module.exports = async function testReplay({ bar, driver, send, check }) {
       if (channel !== "ui" || event !== "media")
         return original.send.apply(this, arguments);
       assert.equal(data.kind, "frame");
-      ipcMain.emit("result", {}, data.id, "synthetic frame " + ++frame);
+      ipcMain.emit(
+        "result",
+        { sender: bar.webContents, senderFrame: bar.webContents.mainFrame },
+        data.id,
+        approvalFrame || "synthetic frame " + ++frame,
+      );
     };
     // With no other foreground window, Windows can leave the bar focused.
     // Labels still display, but a mixed workflow must stop before any input.
@@ -71,6 +83,13 @@ module.exports = async function testReplay({ bar, driver, send, check }) {
     console.log("Pointer takeover stopped workflow replay after one scroll");
     if (process.platform === "win32") driver.active = () => 1n;
     await checkContinuation(bar, send, check, scrolls);
+    approvalFrame = nativeImage
+      .createFromBitmap(Buffer.alloc(320 * 140 * 4, 255), {
+        width: 320,
+        height: 140,
+      })
+      .toDataURL();
+    await checkRevision(bar, send, check, driver);
   } finally {
     driver.scroll = original.scroll;
     driver.move = original.move;
@@ -106,6 +125,7 @@ async function checkContinuation(bar, send, check, scrolls) {
   const replies = [
     call("both", mark, scroll),
     call("mark", mark),
+    { content: "First draft" },
     { content: "Target marked" },
     { content: "Checking" },
     call("scroll", scroll),
@@ -143,5 +163,73 @@ async function checkContinuation(bar, send, check, scrolls) {
   } finally {
     await run('dive.send("stop")');
     global.fetch = saved;
+  }
+}
+
+// Start a real review with a synthetic frame. A stale Allow event from the
+// old panel must not be able to dispatch anything after the edit.
+async function checkRevision(bar, send, check, driver) {
+  const run = (code) => bar.webContents.executeJavaScript(code);
+  const original = global.fetch,
+    click = driver.click;
+  const prompts = [];
+  let clicks = 0;
+  try {
+    driver.click = () => {
+      clicks++;
+    };
+    global.fetch = async (_, options) => {
+      const { messages } = JSON.parse(options.body);
+      prompts.push(messages.at(-1).content[0].text);
+      const message =
+        prompts.length === 1
+          ? {
+              tool_calls: [
+                {
+                  id: "old",
+                  type: "function",
+                  function: {
+                    name: "desktop",
+                    arguments: JSON.stringify({
+                      steps: [{ action: "click", x: 500, y: 500 }],
+                    }),
+                  },
+                },
+              ],
+            }
+          : { content: "Revised" };
+      return Response.json({ choices: [{ message }] });
+    };
+    await send("Select the original item");
+    await check('!$("approval").hidden && !$("editTask").hidden');
+    const panel = BrowserWindow.getAllWindows().find((w) =>
+      w.webContents.getURL().endsWith("/review.html"),
+    );
+    assert(panel);
+    const stale = {
+      sender: panel.webContents,
+      senderFrame: panel.webContents.mainFrame,
+    };
+    const start = performance.now();
+    await run('$("editTask").click()');
+    await check('changing && $("approval").hidden');
+    assert(panel.isDestroyed());
+    const elapsed = Math.round(performance.now() - start);
+    ipcMain.emit("opendive:review", stale, true);
+    await send("Describe it instead");
+    await check('!busy && !changing && $("answer").textContent==="Revised"');
+    assert.equal(prompts.length, 2);
+    assert.match(prompts[1], /Original request: Select the original item/);
+    assert.match(prompts[1], /Latest instruction: Describe it instead/);
+    assert.equal(clicks, 0);
+    console.log(
+      "Correction dismissed pending approval in",
+      elapsed,
+      "ms. Late Allow sent no click.",
+    );
+  } finally {
+    await run('dive.send("stop")');
+    global.fetch = original;
+    driver.click = click;
   }
 }

@@ -261,3 +261,51 @@ test("a rejected success cannot contaminate the next request", async () => {
   await f.client.ask("Send the draft");
   assert.deepEqual(f.client.history, []);
 });
+
+test("a voice list grounds a typed choice against fresh rows and expires on window change", async () => {
+  let scope = 1;
+  const calls = [];
+  const f = setup(
+    CustomGateway,
+    async (url, options) => {
+      if (url.endsWith("/health")) return Response.json({ status: "ok" });
+      if (url.endsWith("/inference"))
+        return Response.json({ text: "List the trips" });
+      const { messages } = JSON.parse(options.body);
+      calls.push(messages);
+      if (calls.length === 1) return reply({ content: "1. Lyon 2. Brest" });
+      if (calls.length === 2) {
+        assert.match(messages[0].content, /identity/);
+        assert.equal(messages.at(-2).content, "1. Lyon 2. Brest");
+        assert.match(
+          JSON.stringify(messages.at(-1)),
+          /Brest first, Lyon second/,
+        );
+        return reply({ content: "Brest" });
+      }
+      assert.doesNotMatch(
+        JSON.stringify(messages),
+        /Brest|Lyon|List the trips/,
+      );
+      return reply({ content: "Which trip?" });
+    },
+    {
+      contextScope: () => scope,
+      observe: async () =>
+        [
+          "Lyon first, Brest second",
+          "Brest first, Lyon second",
+          "Other window",
+        ][calls.length],
+    },
+  );
+  await f.client.ask(null, "data:audio/wav;base64,YXVkaW8=");
+  await f.client.ask("Summarize the second one");
+  scope++;
+  await f.client.ask("Summarize the second one");
+  assert.deepEqual(f.answers, ["1. Lyon 2. Brest", "Brest", "Which trip?"]);
+  assert.deepEqual(f.actions, []);
+  assert.equal(f.frames.length, 3);
+  assert.deepEqual(f.errors, []);
+  f.client.close();
+});

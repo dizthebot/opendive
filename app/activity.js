@@ -68,14 +68,13 @@ let simulating = false,
   editable = false;
 function taskStrip() {
   companion.paint();
-  const showEdit = editable && $("approval").hidden;
   $("taskStrip").hidden =
     !$("settings").hidden ||
     !(
       guiding ||
       simulating ||
       changing ||
-      showEdit ||
+      editable ||
       workScope ||
       (busy && progress)
     );
@@ -100,11 +99,11 @@ function taskStrip() {
   $("taskMode").title = $("taskMode").textContent;
   $("editTask").hidden =
     !changing &&
-    !showEdit &&
+    !editable &&
     (!(guiding || simulating || workScope) || busy || voice);
   $("editTask").textContent = changing
     ? tr("Cancel edit")
-    : showEdit
+    : editable
       ? tr("Change request")
       : guiding
         ? tr("Exit guide")

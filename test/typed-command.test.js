@@ -580,3 +580,171 @@ test("an incomplete provider turn can be continued twice without nesting instruc
   }
   assert.equal(tickets.take(3, true, "chatgpt", null), undefined);
 });
+
+for (const phase of ["before", "during", "after"])
+  test(
+    "typed recovery after disconnect " +
+      phase +
+      " a dispatch uses fresh evidence and never replays input",
+    async (t) => {
+      let model, tickets;
+      const prompts = [],
+        sent = [];
+      const gate = Promise.withResolvers();
+      class Client {
+        constructor(_, cb) {
+          model = cb;
+          this.interrupt = cb.cancel;
+        }
+        async ask(text) {
+          prompts.push(text);
+        }
+        close() {}
+      }
+      const command = loadCommand(
+        t,
+        Client,
+        { typing: () => false, mouseDown: () => false },
+        () => ({ x: 1, y: 2 }),
+        (stub) => {
+          const real = require("../app/continuation");
+          stub("../app/continuation", {
+            ...real,
+            Continuation: class extends real.Continuation {
+              constructor(show) {
+                super(show);
+                tickets = this;
+              }
+            },
+          });
+          const guards = require("../app/controls/guard");
+          stub("../app/controls/guard", {
+            ...guards,
+            Guard: class extends guards.Guard {
+              map() {
+                return Promise.resolve([]);
+              }
+              automatic() {
+                return true;
+              }
+              async settle() {}
+            },
+          });
+          stub("../app/websites", {
+            ...require("../app/websites"),
+            openWebsite: async (_, url) => {
+              sent.push(url);
+              if (phase === "during") await gate.promise;
+            },
+          });
+        },
+      );
+      const goal = "Inspect the project and finish the edit";
+      const visit = [{ action: "visit", text: "https://example.org/" }];
+      await command(null, goal);
+      const old = model;
+      const work = phase !== "before" && model.act(visit);
+      if (phase === "after") await work;
+      await tick();
+      assert.equal(sent.length, Number(phase !== "before"));
+      old.error("Disconnected. Try again.", true);
+      const saved = tickets.take(1, true, "chatgpt", null);
+      assert.equal(saved.goal, goal);
+      assert.equal(tickets.take(1, true, "chatgpt", null), undefined);
+      await command(null, saved.goal, saved);
+      assert.notEqual(model, old);
+      assert.match(prompts.at(-1), /Inspect the current view/);
+      assert.doesNotMatch(prompts.at(-1), /example.org/);
+      old.error("late", true);
+      assert.equal(await old.frame(), "");
+      assert.equal(old.done("late"), false);
+      await assert.rejects(old.act(visit), { name: "AbortError" });
+      if (phase === "during") {
+        const attempted = model.act(visit);
+        gate.resolve();
+        await Promise.allSettled([work]);
+        assert.match(await attempted, /No new input sent/);
+      }
+      await model.observe("new frame");
+      const reply = await model.act(visit);
+      if (phase !== "before") assert.match(reply, /already sent/);
+      assert.deepEqual(sent, ["https://example.org/"]);
+      model.error("Stopped");
+      assert.equal(tickets.take(2, true, "chatgpt", null), undefined);
+    },
+  );
+test(
+  "Stop releases an outstanding renderer read immediately and isolates the next session",
+  { timeout: 3000 },
+  async (t) => {
+    let model;
+    class Client {
+      constructor(_, cb) {
+        model = cb;
+        this.interrupt = cb.cancel;
+      }
+      async ask() {}
+      close() {}
+    }
+    const command = loadCommand(t, Client, {}, () => ({ x: 1, y: 2 }));
+    for (const text of ["Describe the document", "Check the other window"]) {
+      await command(null, text);
+      const reading = model.frame(true);
+      await tick();
+      model.error("Stopped");
+      assert.equal(await reading, "");
+    }
+  },
+);
+
+test("typed continuation does not send the old goal after a foreground change", async (t) => {
+  let owner = "old",
+    client,
+    token;
+  const prompts = [];
+  class Client {
+    constructor(_, cb) {
+      client = cb;
+      this.interrupt = cb.cancel;
+    }
+    async ask(text) {
+      prompts.push(text);
+    }
+    close() {}
+  }
+  const command = loadCommand(
+    t,
+    Client,
+    { active: () => owner },
+    () => ({ x: 1, y: 2 }),
+    (stub) => {
+      const real = require("../app/continuation");
+      stub("../app/continuation", {
+        ...real,
+        Continuation: class extends real.Continuation {
+          constructor(show) {
+            super(show);
+            token = this;
+          }
+        },
+      });
+      const guards = require("../app/controls/guard");
+      stub("../app/controls/guard", {
+        ...guards,
+        Guard: class extends guards.Guard {
+          map() {
+            return Promise.resolve([]);
+          }
+        },
+      });
+    },
+  );
+  await command(null, "Read the private draft");
+  await client.observe("first");
+  client.error("Disconnected", true);
+  const saved = token.take(1, true, "chatgpt", null);
+  assert.equal(saved.foreground, owner);
+  owner = "new";
+  await command(null, saved.goal, saved);
+  assert.deepEqual(prompts, ["Read the private draft"]);
+});

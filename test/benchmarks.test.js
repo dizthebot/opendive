@@ -185,3 +185,17 @@ test("fixture scoring rejects false success and records missing and duplicate ef
   );
   assert.equal(score(expected, expected, true, "timeout").outcome, "timeout");
 });
+test("local vision fixtures never target an external host or accept a credential", () => {
+  const { localEndpoint } = require("../scripts/bench-results");
+  const url = "http://127.0.0.1:18654/v1";
+  assert.equal(localEndpoint(url), url);
+  for (const other of [
+    "https://example.com/v1",
+    "http://127.0.0.1.example.com",
+    "http://user@127.0.0.1",
+    url + "?key=private",
+    url + "#private",
+    "file:///v1",
+  ])
+    assert.throws(() => localEndpoint(other));
+});

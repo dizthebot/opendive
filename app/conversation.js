@@ -41,14 +41,29 @@ function conversation(text, history, preferences) {
     { role: "user", content: text },
   ];
 }
+// Position refers to the previous result. A new picture can have a different
+// order. Never carry an old element token or coordinates as the reference.
+function scopedHistory(client) {
+  const scope = client.contextScope?.();
+  if (client.historyScope !== scope || scope === null) client.history = [];
+  client.historyScope = scope;
+  return client.history;
+}
 // Keep only completed text pairs in this adapter's session. Screen and
 // microphone payloads and tool arguments stay in the current request.
 function remember(client, text, answer, display = answer) {
   if (client.done(display, true) === false || client.closed) return;
+  if (
+    client.historyScope !== client.contextScope?.() ||
+    client.historyScope === null
+  ) {
+    client.history = [];
+    return;
+  }
   client.history = [
     ...client.history,
     { role: "user", content: text || "Previous spoken request" },
     { role: "assistant", content: answer },
   ].slice(-8);
 }
-module.exports = { conversation, remember };
+module.exports = { conversation, remember, scopedHistory };

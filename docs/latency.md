@@ -325,3 +325,44 @@ Windows x64 10.0.26300, same development version and driver pin, no warm-ups, no
 | Typed command to first correct dispatch | 6 | 10,711 ms | 19,890 ms |
 | Renderer change to correct effect | 15 of 16 | 10,144 ms | 19,864 ms |
 | Whole attempt including setup and failure | 6 | 28,345 ms | 35,595 ms |
+
+### Live model and Cua on Linux
+
+[All scored attempts](benchmarks/recovery-linux-qwen3-vl.json) · Debian 13 x64, isolated X11, Cua Driver 0.85.0, development build based on v1.11.13. The local server ran Qwen3-VL 2B UD-Q4_K_XL with its vision projector on four CPU threads (llama.cpp cbe12fcef, context 8192, temperature 0, seed 41, one slot). The two experiments below answer different questions.
+
+#### Can the model finish after the screen changes?
+
+The vision test uses the custom gateway and the generic desktop tool, without native Cua tools. It sees only a hidden fixture and synthetic control labels. The scorer checks the exact ordered effects in the renderer and a fresh random confirmation code. The app never gets the scorer's answer.
+
+- The six ChatGPT attempts with GPT-6.2 Astra timed out at 60 seconds before any input. A separate connection probe reported repeated stream disconnects. GPT-6.3 Astra from the Windows run was unavailable in the account's model list.
+- At the same limit Qwen ran out of time in all six cases. Five reached the first effect. The targeted reruns below allowed 300 seconds per task on this CPU. Some runs overlapped local checks. These samples measure correctness under varying load.
+- In case 55 the list moves before the first click. With the longer deadline Qwen selected the right project but stopped at **1 of 2**. Asking for a fresh look alone still left one effect missing. In the diagnostic run the model treated the text of an available button as confirmation.
+- The control hint now distinguishes an available action from evidence that it happened. The final two attempts each delivered **2 of 2** effects, with the original stale proposal skipped. Each used four model calls and returned the correct code without the additional review. A code match is only a test oracle. The app still marks unverified results for review.
+- The unrelated delayed-control case 54 passed all three extended trials, including the final run. The last three scored attempts across both cases took 141,322 ms, 135,238 ms and 133,098 ms. There were no duplicate effects or false passes by the code check. The scorer does not classify natural-language claims.
+
+#### How many model calls does a native sequence save?
+
+The model selects from two synthetic button names using constrained JSON. An allowlist rejects wrong or repeated selections before input. Both paths use the production Cua adapter, the same bound test window, and a driver postcondition for each click. The second button changes after 180 ms. Independent renderer counters and the final button state must agree. Timing starts at the first state read and includes all model decisions, checks and dispatches through the final renderer read. Initial connection and fixture setup are excluded.
+
+| Verified history in the prompt | Passed | Model calls per task | Cua calls per task | Elapsed ms in trial order |
+| --- | ---: | ---: | ---: | --- |
+| Two clicks in one sequence | 3/3 | 1 | 3 | 3,285 · 1,925 · 1,994 |
+| Two separate decisions | 3/3 | 2 | 6 | 2,899 · 2,209 · 2,914 |
+
+Cua calls include one state read, one window check and one `run_steps` per decision. In a preliminary run with only a label indicating prior progress, sequences passed 3/3 and separate decisions passed 0/3. All three second selections were rejected before dispatch. The first run did not record final renderer counters on failure.
+
+Keep sequences for predictable steps in one stable window. Stop the sequence for a new decision when the next target depends on the result. Keep window checks, postconditions, approval, cancellation and protection against replay. Three local samples cannot establish a cloud provider's cost or a two-second step target. [Discussion #100](https://github.com/elreco/opendive/discussions/100#discussioncomment-20607579) compared different models over different step counts.
+
+#### Repeat with a local server
+
+Use an isolated Linux X11 session with AT-SPI enabled, the pinned driver installed and a local OpenAI-compatible vision server. The native comparison needs structured JSON support. It opens a test window and delivers real input only to that window. The vision test uses no OS input. No gateway key is sent to the local endpoint.
+
+```sh
+export OPENDIVE_BENCH_LOCAL_URL=http://127.0.0.1:18654/v1
+export OPENDIVE_BENCH_LABELS=1 OPENDIVE_BENCH_TIMEOUT_MS=300000
+OPENDIVE_BENCH_CASE=55 npm run bench:stress -- custom qwen3-vl-2b
+OPENDIVE_BENCH_CASE=54 npm run bench:stress -- custom qwen3-vl-2b
+node scripts/start.js scripts/bench-native.js qwen3-vl-2b --force-renderer-accessibility --disable-gpu
+```
+
+Omit the case selector for the full suite. The default timeout remains 60 seconds. Use `node --test test/driver-tools.test.js test/pending-plan.test.js test/tasks.test.js test/typed-command.test.js` for stale targets, partial reports, Stop and recovery. Those are fault-injection tests.

@@ -339,6 +339,29 @@ function sameUncertainInput(a, b) {
   return !!a.args?.name && a.args.name === b.args?.name;
 }
 class Recovery {
+  // Keep dispatch arguments out of History. Only a deliberate continuation
+  // or revision needs replay protection across a task boundary.
+  #sent = new Map();
+  remember(entry, step) {
+    this.#sent.set(entry, step);
+  }
+  preserve() {
+    for (const [entry, step] of this.#sent) {
+      if (
+        !["Dispatching", "Sent", "Unconfirmed", "Verified"].includes(
+          entry.state,
+        )
+      )
+        continue;
+      this.protect([step]);
+      // A sequence can come back as individual calls with new tokens.
+      // Keep the attempted prefix protected, leaving the unsent tail available.
+      this.uncertain.push(...nativeInputs(step, entry.sequence?.attempted));
+    }
+    this.#sent.clear();
+    this.resuming = true;
+    return this;
+  }
   protectedSteps = [];
   uncertain = [];
   partial(step, report) {

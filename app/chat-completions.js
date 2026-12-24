@@ -1,4 +1,4 @@
-const { requestModel } = require("./live-recovery");
+const { requestModel, transientDisconnect } = require("./live-recovery");
 const {
   toolLimit,
   limitMessage,
@@ -6,7 +6,7 @@ const {
   skipped,
 } = require("./turn-result");
 const native = require("./driver-tools");
-const { conversation, remember } = require("./conversation");
+const { conversation, remember, scopedHistory } = require("./conversation");
 const { Speech, noTranscript, beginUtterance } = require("./speech");
 const { readMessage, IncompleteResponseError } = require("./chat-stream");
 const { instructions } = require("./realtime");
@@ -128,11 +128,11 @@ class ChatCompletions {
         if (turn.signal.aborted) return;
         audio = null;
       }
-      const dialogue =
-        !audio && conversation(text, this.history, this.preferences);
+      const history = scopedHistory(this);
+      const dialogue = !audio && conversation(text, history, this.preferences);
       const messages = dialogue || [
         { role: "system", content: instructions + "\n" + this.preferences },
-        ...this.history,
+        ...history,
       ];
       const prompt = audio
         ? {
@@ -141,6 +141,7 @@ class ChatCompletions {
           }
         : { type: "text", text };
 
+      let review;
       const seen = new Set();
       for (let i = 0; ; i++) {
         this.arm();
@@ -152,11 +153,15 @@ class ChatCompletions {
           if (turn.signal.aborted) return;
           const content = [
             i
-              ? { type: "text", text: "Updated screen after your actions." }
+              ? {
+                  type: "text",
+                  text: review || "Updated screen after your actions.",
+                }
               : prompt,
             ...(hint ? [{ type: "text", text: hint }] : []),
             { type: "image_url", image_url: { url } },
           ];
+          review = undefined;
           messages.push({ role: "user", content });
         }
         const tools = dialogue
@@ -170,6 +175,7 @@ class ChatCompletions {
           turn.signal,
           AbortSignal.timeout(90000),
         ]);
+        this.onModelRequest?.();
         const res = await requestModel(this.request, endpoint, {
           method: "POST",
           redirect: "error",
@@ -189,7 +195,10 @@ class ChatCompletions {
             ...this.options?.(),
           }),
         }).catch((e) => {
-          throw Error(this.failure(e));
+          throw Object.assign(Error(this.failure(e)), {
+            disconnected:
+              transientDisconnect(e.cause?.code) || e.name === "TimeoutError",
+          });
         });
         if (!res.ok)
           throw Error(
@@ -215,6 +224,17 @@ class ChatCompletions {
           if (typeof message.content !== "string" || !message.content.trim())
             return unconfirmed(this, seen.size);
 
+          if (
+            !dialogue &&
+            seen.size &&
+            seen.size < toolLimit(this) &&
+            (review = this.reviewCompletion?.())
+          ) {
+            // Replace the previous observation. A draft answer is neither
+            // execution evidence nor a user instruction.
+            messages.pop();
+            continue;
+          }
           let answer = message.content;
           if (!dialogue && desktopAsText(answer)) {
             const hint =
@@ -269,6 +289,9 @@ class ChatCompletions {
         e?.name === "TimeoutError" || e instanceof IncompleteResponseError
           ? this.failure(e)
           : e.message,
+        e.disconnected === true ||
+          e instanceof IncompleteResponseError ||
+          e.name === "TimeoutError",
       );
     }
   }
@@ -290,10 +313,10 @@ class ChatCompletions {
     this.speech.reset();
     this.history = [];
   }
-  fail(message) {
+  fail(message, disconnected = false) {
     if (this.closed) return;
     this.close();
-    this.error(message);
+    this.error(message, disconnected);
   }
 }
 module.exports = ChatCompletions;

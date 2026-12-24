@@ -74,7 +74,7 @@ function operations(step) {
 
 class PendingPlan {
   #items = [];
-  #needsVerification = false;
+  #verificationReason = null;
   #key;
   #intent({ action, text }) {
     if (
@@ -97,9 +97,25 @@ class PendingPlan {
     }
     return { action };
   }
+  // An interrupted dispatch can settle after a new client connects. A fresh
+  // image alone cannot promote that dispatch to a verified result.
+  interrupt(task) {
+    if (
+      task.uncertainInput ||
+      task.steps.some(
+        (s) =>
+          !observationTool(s.action) &&
+          ["Dispatching", "Unconfirmed"].includes(s.state),
+      )
+    )
+      this.#verificationReason = "interrupted";
+  }
   publish(task) {
-    if (this.#needsVerification) task.needsVerification = true;
+    if (this.#verificationReason) task.needsVerification = true;
     else delete task.needsVerification;
+    if (this.#verificationReason === "interrupted")
+      task.interruptedInput = true;
+    else delete task.interruptedInput;
     if (this.#items.length) {
       task.remaining = this.#items.map((item) => item.action);
       task.remainingReason = this.#items[0].reason;
@@ -125,7 +141,7 @@ class PendingPlan {
         entry?.state === "Verified" &&
         (entry.action === "verify_state" || entry.sequence?.checked)
       ) {
-        this.#needsVerification = false;
+        this.#verificationReason = null;
         delete task.awaitingReview;
       }
       const refused =
@@ -162,8 +178,10 @@ class PendingPlan {
           const [original] = this.#items.splice(match, 1);
           // A target changed before dispatch. The replacement input can
           // reach an intermediate screen even with no known unsent suffix.
-          if (original.replanned && entry.state === "Sent")
-            this.#needsVerification = true;
+          if (original.replanned && entry.state === "Sent") {
+            this.#verificationReason = "moved";
+            task.recoveredAt = task.steps.indexOf(entry) + 1;
+          }
           task.recovered = true;
           if (entry.state === "Unconfirmed") task.uncertainInput = true;
           else if (entry.state === "Sent") task.awaitingReview = true;

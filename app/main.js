@@ -368,8 +368,8 @@ const {
 const continuation = new Continuation((id) => ui("continueTask", id));
 let continuationPrompt;
 function currentCheckpoint() {
-  if (!reviewing() && !simulation && !guide)
-    return checkpoint(
+  if (!reviewing() && !simulation && !guide) {
+    const saved = checkpoint(
       journal.active,
       goal,
       provider(),
@@ -377,6 +377,9 @@ function currentCheckpoint() {
       recovery,
       journal.pending,
     );
+    if (saved && !targetWindow) saved.foreground = guard.observedFocus;
+    return saved;
+  }
 }
 ipcMain.on("continueTask", (event, id, resume) => {
   if (!fromBar(event)) return;
@@ -402,6 +405,21 @@ let simulation = false,
   editing,
   followUp,
   followUpTimer;
+function spokenRevision() {
+  const reviseSpeech = voiceRevision(goal, journal.active.steps);
+  if (!reviseSpeech) return;
+  const prior = recovery;
+  const focus = !targetWindow && guard.observedFocus;
+  return (text) => {
+    if (focus && focus !== driver.active?.()) return text;
+    const changed = reviseSpeech(text);
+    if (changed !== text) {
+      ensureTask();
+      recovery = prior.preserve();
+    }
+    return changed;
+  };
+}
 function clearFollowUp() {
   clearTimeout(followUpTimer);
   followUp = null;
@@ -465,7 +483,9 @@ function annotate(step) {
 }
 function fromBar(event) {
   return (
-    event.sender === bar?.webContents &&
+    bar &&
+    !bar.isDestroyed() &&
+    event.sender === bar.webContents &&
     event.senderFrame === bar.webContents.mainFrame
   );
 }
@@ -576,7 +596,8 @@ ipcMain.handle("activity", async (event, op) => {
   if (op === "clear") {
     continuation.clear();
     journal.entries = journal.entries.filter((task) => task === journal.active);
-    if (!busy && !voice && live) {
+    if (!busy && !journal.active && voice) stop();
+    else if (!busy && !voice && live) {
       clearTimeout(idleTimer);
       live.close();
       live = null;
@@ -640,9 +661,15 @@ ipcMain.handle("activity", async (event, op) => {
   };
 });
 ipcMain.on("revise", (event) => {
-  if (!fromBar(event) || !busy || !goal || !journal.active || reviewing())
-    return;
-  const previous = { goal, steps: journal.active.steps, provider: provider() };
+  if (!fromBar(event) || !busy || !goal || !journal.active) return;
+  const previous = {
+    goal,
+    steps: journal.active.steps,
+    provider: provider(),
+    scope: targetWindow,
+    foreground: !targetWindow && guard.observedFocus,
+    recovery: recovery.preserve(),
+  };
   endTask("Revised");
   stop();
   editing = previous;
@@ -1429,19 +1456,24 @@ function cancel() {
   guard.reset(numbers.active);
   disarm();
   epoch++;
+  // The renderer drops cancelled captures. Retire the matching requests
+  // here so a new observation never waits for the old 25 second timeout.
+  for (const resolve of requests.values()) resolve("");
   ui("cancel");
   ui("speaker", null);
   if (!numbers.active) clearOverlay();
 }
 let broadcast;
-function stop(message = "") {
+function stop(message = "", disconnected = false) {
   broadcast?.controller.abort();
   broadcast = null;
   preparingBrowser?.abort();
   sharing.end();
   if (journal.active?.provider === "mcp") mcpStopped?.();
   const reason = stopReason(message);
-  const previous = reason === "Stopped · Action limit" && currentCheckpoint();
+  const previous =
+    (reason === "Stopped · Action limit" || disconnected === true) &&
+    currentCheckpoint();
   endTask(reason);
   studio.cancel();
   numbers.clear();
@@ -1460,7 +1492,13 @@ function stop(message = "") {
   tray?.setToolTip("OpenDive");
   globalShortcut.unregister("Escape");
   ui("reset");
-  status(message);
+  status(
+    previous && disconnected === true
+      ? tr(
+          "Connection interrupted. Choose Continue to check the current state before resuming.",
+        )
+      : message,
+  );
   continuation.offer(previous);
 }
 function listeningTip() {
@@ -1470,7 +1508,7 @@ function listeningTip() {
     ? tr("OpenDive · Sharing screen and microphone")
     : tr("OpenDive · Listening");
 }
-const { reminder, turnOutcome } = require("./turn-result");
+const { reminder, turnOutcome, reviewCompletion } = require("./turn-result");
 function finish(message, replyProvider, outcome) {
   const result = turnOutcome(journal.active, guard.resultPending, outcome);
   const { uncertain, accepted } = result;
@@ -1509,7 +1547,7 @@ function finish(message, replyProvider, outcome) {
     !guide
   ) {
     clearFollowUp();
-    followUp = voiceRevision(goal, journal.active.steps);
+    followUp = spokenRevision();
     followUpTimer = setTimeout(clearFollowUp, 30000);
     followUpTimer.unref();
   }
@@ -1523,6 +1561,8 @@ function finish(message, replyProvider, outcome) {
         steps: journal.active?.steps,
       })
     : undefined;
+  if (!targetWindow && journal.active?.provider === provider())
+    lastForeground = guard.observedFocus || driver.active?.();
   endTask(result.status);
   guard.reset(numbers.active);
   visibility?.restore();
@@ -1637,7 +1677,9 @@ function arm() {
 }
 let requestId = 0;
 const requests = new Map();
-ipcMain.on("result", (_, id, value, error) => requests.get(id)?.(value, error));
+ipcMain.on("result", (event, id, value, error) => {
+  if (fromBar(event)) requests.get(id)?.(value, error);
+});
 async function capture() {
   const output = await driver.monitor();
   const shot = await driver.screenshot(output.name);
@@ -2014,6 +2056,7 @@ async function executeNative(step, batch, signal, target, desktopReview) {
         if (driver.typing?.()) throw new InputPause(keyboardBusy);
       }
       signal.throwIfAborted();
+      if (!readOnlyTool(step)) recovery.remember(entry, step);
       batch.inputs.push(step);
       journal.dispatch(entry);
       showStep(entry);
@@ -2141,6 +2184,8 @@ async function execute(steps, localOnly, resolveStep, batch) {
     showStep(entry);
     const dispatch = () => {
       signal.throwIfAborted();
+      if (!localOnly && !resolveStep && !readOnlyTool(s))
+        recovery.remember(entry, s);
       batch.inputs.push(s);
       journal.dispatch(entry);
       showStep(entry);
@@ -2153,7 +2198,9 @@ async function execute(steps, localOnly, resolveStep, batch) {
     if (
       !localOnly &&
       !resolveStep &&
-      (!model || ["cua", "visit", "launch", "open", "drag"].includes(a))
+      (!model ||
+        recovery.resuming ||
+        ["cua", "visit", "launch", "open", "drag"].includes(a))
     )
       recovery.assertFresh(s, {
         reobserved: model && !!guard.observation?.map,
@@ -2494,6 +2541,9 @@ async function execute(steps, localOnly, resolveStep, batch) {
 function configured() {
   return Boolean(config.provider || availableKey(config, providerEnv));
 }
+// Provider-hosted threads cannot selectively forget one window. Start a new
+// thread on a new typed task if the foreground changed between turns.
+let lastForeground;
 function connect() {
   if (waylandOnly) throw Error(tr(localOnlyMessage));
   if (!configured())
@@ -2503,6 +2553,18 @@ function connect() {
       ),
     );
   clearTimeout(idleTimer);
+  if (
+    !targetWindow &&
+    !voice &&
+    live &&
+    lastForeground &&
+    driver.active?.() !== lastForeground
+  ) {
+    live.close();
+    live = null;
+    clearFollowUp();
+  }
+  lastForeground = undefined;
   if (live) return live;
   const mode = provider();
   const bound = targetWindow;
@@ -2534,9 +2596,11 @@ function connect() {
     !localModel;
   const model = modelSettings(config, providerEnv)[mode];
   const note = config.memories?.[providerScope(mode, model)];
-  return (live = createAgent(key, bound?.browser ? temporaryBrowser : cua, {
+  const session = createAgent(key, bound?.browser ? temporaryBrowser : cua, {
     tr,
     provider: mode,
+    contextScope: () =>
+      bound || (driver.active ? driver.active() || null : undefined),
     guide,
     annotate,
     bound: bound?.browser ? "browser" : !!bound,
@@ -2545,9 +2609,24 @@ function connect() {
       voice && !busy && !reviewing() && !journal.active && !guard.resultPending,
     connectionStatus: (text) => status(tr(text)),
     usage: (data) => journal.usage(data),
+    reviewCompletion: () => {
+      if (
+        live !== session ||
+        guide ||
+        simulation ||
+        voice ||
+        reviewing() ||
+        userActive ||
+        pendingDispatch ||
+        guard.resultPending ||
+        (guard.observedFocus && guard.observedFocus !== driver.active?.())
+      )
+        return;
+      return reviewCompletion(journal.active, goal, recovery);
+    },
     observedBatches: () => journal.active?.observedBatches ?? 0,
     defer: (steps) => {
-      if (!guide) journal.defer(steps);
+      if (live === session && !guide) journal.defer(steps);
     },
     needsScreen: () => guard.resultPending,
     needsPlan: () => guard.newPlan,
@@ -2602,6 +2681,7 @@ function connect() {
     workflow: (text) =>
       !bound && isWorkflow(text) ? runWorkflow(text, true) : undefined,
     observe: async (frame, share = true) => {
+      if (live !== session) return "";
       const token = epoch;
       const hint = bound
         ? workspace.instructions(bound, config.reviewMode)
@@ -2630,9 +2710,7 @@ function connect() {
     goalKnown: allowRevision,
     voiceRevision: () => {
       if (!voice || reviewing() || simulation || guide) return;
-      const revision = journal.active
-        ? voiceRevision(goal, journal.active.steps)
-        : followUp;
+      const revision = journal.active ? spokenRevision() : followUp;
       clearFollowUp();
       return revision;
     },
@@ -2643,13 +2721,17 @@ function connect() {
       if (command !== undefined) return navigate(command);
       numbers.clear();
     },
-    act: (steps, localOnly) =>
-      act(steps, !!localOnly && !steps.some((s) => needsReview(s))),
+    act: (steps, localOnly) => {
+      if (live !== session)
+        return Promise.reject(new DOMException("Cancelled", "AbortError"));
+      return act(steps, !!localOnly && !steps.some((s) => needsReview(s)));
+    },
     done: (message, answer = false, outcome) =>
-      finish(message, answer ? mode : undefined, outcome),
+      live === session && finish(message, answer ? mode : undefined, outcome),
     preview: () => visibility?.restore(),
-    error: (message) => {
-      stop(message);
+    error: (message, disconnected) => {
+      if (live !== session) return;
+      stop(message, disconnected);
       if (
         mode === "chatgpt" &&
         /Sign in with ChatGPT|available ChatGPT vision model|Codex CLI/.test(
@@ -2673,6 +2755,7 @@ function connect() {
       }
     },
     frame: async (background = false) => {
+      if (live !== session) return "";
       const token = epoch;
       if (pendingDispatch && executing !== token && !background) {
         await pendingDispatch.catch(() => {});
@@ -2701,7 +2784,8 @@ function connect() {
         : "";
     },
     arm,
-  }));
+  });
+  return (live = session);
 }
 ipcMain.handle("settings", settings);
 ipcMain.handle("replyLink", async (event, href) => {
@@ -3047,8 +3131,8 @@ ipcMain.on("warm", (event) => {
   try {
     const candidate = connect();
     const report = candidate.error;
-    candidate.error = (message) => {
-      if (busy || voice) report(message);
+    candidate.error = (message, disconnected) => {
+      if (busy || voice) report(message, disconnected);
       else if (live === candidate) {
         live = null;
         if (
@@ -3185,7 +3269,16 @@ async function submit(event, input, previous, inserting = false, reference) {
   if (preparingBrowser) return status(tr("Opening temporary browser…"));
   if (journal.active?.provider === "mcp") stop();
   if (typeof input !== "string" || !input.trim()) return;
-  if (editing && editing.provider === provider() && !isWorkflow(input)) {
+  let revision;
+  let foreground = previous?.foreground;
+  if (
+    editing &&
+    editing.provider === provider() &&
+    editing.scope === targetWindow &&
+    !isWorkflow(input)
+  ) {
+    revision = editing.recovery;
+    foreground = editing.foreground;
     input = revise(editing.goal, input, editing.steps);
   }
   if (studio.running()) return status(tr("Apps & tools is busy."));
@@ -3226,6 +3319,7 @@ async function submit(event, input, previous, inserting = false, reference) {
   if (live) live.interrupt();
   else cancel();
   ensureTask(saved || step ? "local" : provider(), previous?.pending);
+  if (revision) recovery = revision;
   watchEscape();
   clearTimeout(idleTimer);
   const token = epoch;
@@ -3265,6 +3359,9 @@ async function submit(event, input, previous, inserting = false, reference) {
       );
     if (token !== epoch) return;
 
+    // The bar may briefly hold focus while Continue is pressed. Compare
+    // after focus is restored, before sending context to a provider.
+    if (foreground && foreground !== driver.active?.()) throw Error(focusBusy);
     if (saved) {
       await delay(35);
       if (token !== epoch) return;

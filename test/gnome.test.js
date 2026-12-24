@@ -460,3 +460,31 @@ assert "A" not in portal.layout_keys("ir") and "س" in portal.layout_keys("ir")
   const result = spawnSync("/usr/bin/python3", ["-c", code, file]);
   assert.equal(result.status, 0, String(result.stderr));
 });
+test("a frame from a cancelled portal cannot satisfy the next session's request", async () => {
+  const pending = [];
+  const fake = helper({
+    frame({ id }, child) {
+      pending.push(() =>
+        child.say(
+          { id, width: 1, height: 1, bytes: 4 },
+          Buffer.from([1, 2, 3, 4]),
+        ),
+      );
+    },
+  });
+  const driver = gnome({ spawn: fake.spawn });
+  await driver.open();
+  const old = driver.screenshot();
+  await new Promise(setImmediate);
+  driver.close();
+  await assert.rejects(old, /sharing ended/);
+  await driver.open();
+  const next = driver.screenshot();
+  await new Promise(setImmediate);
+  pending[0]();
+  assert.equal(driver.portal.requests.size, 1);
+  pending[1]();
+  assert.deepEqual((await next).image, Buffer.from([1, 2, 3, 4]));
+  driver.close();
+  assert.equal(driver.portal.requests.size, 0);
+});

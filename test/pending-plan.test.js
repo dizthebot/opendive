@@ -280,3 +280,26 @@ test("a recovered target with no known suffix still needs a check across Continu
   assert.equal(outcome(task).accepted, false);
   assert.equal(outcome(j.start("chatgpt")).accepted, true);
 });
+
+test("an interrupted dispatch needs a result check without inventing a moved target", () => {
+  const j = new Journal();
+  const task = j.start("chatgpt");
+  const dispatch = j.step(click);
+  j.dispatch(dispatch);
+  const previous = checkpoint(
+    task,
+    "Update the draft",
+    "chatgpt",
+    null,
+    new Recovery(),
+    j.pending,
+  );
+  j.end("Stopped");
+  const resumed = j.start("chatgpt", false, previous.pending);
+  assert.match(nextStep(resumed), /interrupted after dispatch/);
+  assert.doesNotMatch(nextStep(resumed), /target moved/);
+  record(j, native("get_window_state"), "Sent");
+  assert.equal(outcome(resumed).accepted, false);
+  record(j, native("verify_state"), "Verified");
+  assert.equal(outcome(resumed).accepted, true);
+});

@@ -1,8 +1,20 @@
 // Re-open a lost, idle voice connection once per minute. Never replay
 // audio, a user message or a pending tool. A fresh session has no history.
+function transientDisconnect(code) {
+  return [
+    1006,
+    1012,
+    1013,
+    "ECONNRESET",
+    "EPIPE",
+    "ETIMEDOUT",
+    "UND_ERR_SOCKET",
+    "UND_ERR_CONNECT_TIMEOUT",
+  ].includes(code);
+}
 function recoverIdle(client, code, reopen) {
   if (
-    ![1006, 1012, 1013, "ECONNRESET", "EPIPE", "ETIMEDOUT"].includes(code) ||
+    !transientDisconnect(code) ||
     !client.streaming ||
     !client.ready ||
     client.closed ||
@@ -51,4 +63,4 @@ async function requestModel(request, url, options) {
     return request(url, options);
   }
 }
-module.exports = { recoverIdle, ready, requestModel };
+module.exports = { transientDisconnect, recoverIdle, ready, requestModel };

@@ -240,7 +240,9 @@ test("ChatGPT drops interrupted control lookups and blocks overlapping tool call
   for (const postAction of [false, true]) {
     const late = Promise.withResolvers();
     let observations = 0;
+    const discarded = [];
     const { bot, events } = client(Mock, {
+      defer: (steps) => discarded.push(...steps),
       frame: async () => screenshot("blue"),
       observe: () =>
         ++observations === (postAction ? 2 : 1) ? late.promise : "",
@@ -253,6 +255,7 @@ test("ChatGPT drops interrupted control lookups and blocks overlapping tool call
       await bot.receive({ ...tool, id: 2 });
       const response = bot.server.messages.at(-1);
       assert.equal(response.id, 2);
+      assert.deepEqual(discarded, tool.params.arguments.steps);
       assert.equal(response.result.success, false);
       assert.match(response.result.contentItems[0].text, /Not executed/);
       assert.deepEqual(events.filter(Array.isArray), [
@@ -678,5 +681,72 @@ test("ChatGPT receives one full Whisper command and one fresh frame after a brea
     { type: "image", url: "sample" },
     { type: "text", text: "Draft a reply for Friday", text_elements: [] },
   ]);
+  bot.close();
+});
+test("a reconnecting Codex stream cannot replay a pending input", async () => {
+  const gate = Promise.withResolvers(),
+    sent = [],
+    failures = [];
+  const { bot } = client(Mock, {
+    act: async (steps) => {
+      sent.push(steps);
+      await gate.promise;
+    },
+    error: (message, lost) => failures.push(lost),
+  });
+  await bot.ask("Apply changes");
+  const lost = {
+    method: "error",
+    params: {
+      threadId: "test",
+      turnId: "turn",
+      willRetry: true,
+      error: {
+        codexErrorInfo: {
+          responseStreamDisconnected: { httpStatusCode: null },
+        },
+      },
+    },
+  };
+  await bot.receive(lost);
+  assert.equal(failures.length, 0);
+  const old = bot.receive(tool);
+  await tick();
+  await bot.receive(lost);
+  assert.deepEqual(failures, [true]);
+  gate.resolve();
+  await old;
+  await bot.receive({ ...tool, id: 2 });
+  assert.equal(sent.length, 1);
+  assert(bot.closed);
+});
+
+test("Stop during ChatGPT's extra observation cancels the follow-up, including a late frame", async () => {
+  const pause = Promise.withResolvers(),
+    started = Promise.withResolvers();
+  let count = 0;
+  const { bot, events } = client(Mock, {
+    reviewCompletion: () => "Verify the remainder",
+    frame: async () => {
+      if (++count < 3) return "sample";
+      started.resolve();
+      return pause.promise;
+    },
+  });
+  await bot.ask("Finish the edit");
+  await bot.receive(tool);
+  const completion = bot.receive({
+    method: "turn/completed",
+    params: { threadId: "test", turn: { id: "turn", status: "completed" } },
+  });
+  await started.promise;
+  bot.interrupt();
+  pause.resolve("late");
+  await completion;
+  assert.equal(
+    bot.server.messages.filter((m) => m.method === "turn/start").length,
+    1,
+  );
+  assert.deepEqual(events, [tool.params.arguments.steps]);
   bot.close();
 });

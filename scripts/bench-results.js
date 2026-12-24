@@ -53,4 +53,19 @@ function summarize(rows) {
     elapsedMs: distribution(rows.map((r) => r.elapsedMs)),
   };
 }
-module.exports = { score, summarize };
+// An opt-in local OpenAI-compatible vision server can run the exact same
+// fixtures without cloud credentials. Never forward a stored gateway key.
+function localEndpoint(address = process.env.OPENDIVE_BENCH_LOCAL_URL) {
+  const url = new URL(address);
+  if (
+    url.protocol !== "http:" ||
+    url.hostname !== "127.0.0.1" ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash
+  )
+    throw Error("Use a local http://127.0.0.1:PORT/v1 benchmark endpoint.");
+  return url.href;
+}
+module.exports = { score, summarize, localEndpoint };

@@ -11,7 +11,7 @@ const WebSocket = require("ws");
 const { setTimeout: delay } = require("node:timers/promises");
 const { validate, planFeedback, local, trimSentence } = require("./commands");
 const { matchLabel, readWords } = require("./pointing");
-const { recoverIdle, ready } = require("./live-recovery");
+const { recoverIdle, ready, transientDisconnect } = require("./live-recovery");
 const { SpeechOnset } = require("./speech");
 const { google, router } = require("./gemini-wire");
 const { liveModels } = require("./providers");
@@ -196,9 +196,9 @@ class Gemini {
           this.renew = false;
           this.connect().catch((e) => this.fail(e.message));
         });
-      const fail = (message) => {
+      const fail = (message, disconnected = false) => {
         if (!current()) return;
-        if (this.ready) this.fail(message);
+        if (this.ready) this.fail(message, disconnected);
         else {
           reject(Error(message));
           this.disconnect();
@@ -252,6 +252,7 @@ class Gemini {
             if (retry && !opened) return retryHandshake();
             return fail(
               `${this.liveLabel} connection was reset. Check your network and try again.`,
+              true,
             );
           case "ENOTFOUND":
           case "EAI_AGAIN":
@@ -265,6 +266,7 @@ class Gemini {
             }
             fail(
               `${this.liveLabel} connection failed. Check your network and API key.`,
+              transientDisconnect(error?.code),
             );
         }
       });
@@ -300,6 +302,7 @@ class Gemini {
           code === 1008 || code === 1007
             ? "Check your API key and access to " + this.model + "."
             : `${this.liveLabel} disconnected. Start again to reconnect.`,
+          transientDisconnect(code),
         );
       });
       ws.on("message", (data) => {
@@ -409,7 +412,7 @@ class Gemini {
     };
     this.timer = setTimeout(expire, 30000);
   }
-  async ask(text) {
+  async ask(text, reviewOf) {
     if (this.closed) return;
     const turn = this.begin();
     turn.preparing = true;
@@ -419,8 +422,9 @@ class Gemini {
     if (this.turn !== turn) return;
     if (!this.screen.previous?.startsWith(jpeg))
       throw Error("Gemini Live needs a JPEG screen frame.");
-    turn.request = text;
-    this.expect(turn, text);
+    turn.request = reviewOf?.request || text;
+    if (reviewOf) turn.rounds = reviewOf.rounds;
+    else this.expect(turn, text);
     const hint = this.observe && (await this.observe(this.screen.previous));
     if (this.turn !== turn) return;
     turn.observed = true;
@@ -548,6 +552,12 @@ class Gemini {
       this.turn = null;
       clearTimeout(this.timer);
       const answer = turn.reply.trim();
+      const review =
+        !turn.played &&
+        turn.rounds &&
+        turn.rounds < toolLimit(this) &&
+        this.reviewCompletion?.();
+      if (review) return this.ask(review, turn);
       if (answer || turn.played) this.done(answer || "Voice reply");
       else unconfirmed(this, turn.rounds);
       this.renewIfIdle();
@@ -815,10 +825,10 @@ class Gemini {
     this.disconnect();
     this.handle = null;
   }
-  fail(message) {
+  fail(message, disconnected = false) {
     if (this.closed) return;
     this.close();
-    this.error(message);
+    this.error(message, disconnected);
   }
 }
 module.exports = { Gemini };

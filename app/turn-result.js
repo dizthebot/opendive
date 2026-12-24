@@ -30,6 +30,8 @@ function uncertainResult(task) {
     return "Drag sent. Check its effect before repeating it.";
   if (task?.uncertainInput)
     return "A previously blocked input may have been sent. Inspect the result without repeating it.";
+  if (task?.interruptedInput)
+    return "The effect of the input could not be confirmed. Check the result before repeating it.";
   if (task?.needsVerification)
     return "The target changed. Check the requested result before continuing. Avoid repeating any action already sent.";
   if (task?.awaitingReview)
@@ -76,6 +78,35 @@ function turnOutcome(task, pending, outcome) {
     : outcome || (task?.provider === "local" ? "Finished" : "Reply received");
   return { accepted, status, uncertain, skipped };
 }
+// Only a known gap in the execution record can request another look. Never
+// parse the model's answer for signs of success, failure or intent. This
+// is a single decision on a fresh view, with previous dispatches protected.
+function reviewCompletion(task, goal, recovery) {
+  if (
+    !task ||
+    !goal ||
+    goal.length > 8000 ||
+    task.reviewed ||
+    task.denied ||
+    task.simulation ||
+    task.uncertainInput ||
+    task.steps.at(-1)?.state !== "Sent" ||
+    !(
+      task.remaining?.length ||
+      (task.recoveredAt === task.steps.length && task.needsVerification)
+    ) ||
+    task.steps.some((s) =>
+      ["Dispatching", "Unconfirmed", "Duplicate skipped"].includes(s.state),
+    )
+  )
+    return;
+  task.reviewed = true;
+  recovery.preserve();
+  return [
+    "Compare the actions sent with the requested changes. What does the screen actually prove? A matching button offers an action. Its label alone does not confirm the action. If a distinct safe action is missing, call the tool now. Never repeat sent input. No new permission is granted.",
+    "Original request: " + JSON.stringify(goal),
+  ].join("\n");
+}
 // Reserve room for inspection and replanning. Only observed changes extend
 // a turn. A changing screen still cannot authorize an unlimited loop.
 const limitMessage =
@@ -84,6 +115,7 @@ function toolLimit(client) {
   return 20 + Math.min(40, client.observedBatches?.() ?? 0);
 }
 module.exports = {
+  reviewCompletion,
   limitMessage,
   toolLimit,
   unconfirmed,
