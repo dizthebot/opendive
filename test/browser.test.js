@@ -349,3 +349,59 @@ test("file selection is local, cancellation and Stop never dispatch, deep links 
   );
   assert.equal(sent.length, 2);
 });
+
+test("desktop discovery only uses scoped tab commands on opt-in and never exposes raw CDP", async () => {
+  const { catalog } = require("../app/driver-tools");
+  const desktop = new Map([
+    ["browser_cdp", {}],
+    ["get_browser_state", { inputSchema: { properties: { pid: {} } } }],
+  ]);
+  const tabs = new Map([
+    [
+      "browser_click",
+      { inputSchema: { properties: { ref: { type: "string" } } } },
+    ],
+    [
+      "get_browser_state",
+      { inputSchema: { properties: { tab_id: { type: "string" } } } },
+    ],
+  ]);
+  let probes = 0;
+  const driver = {
+    available: true,
+    connect: async () => desktop,
+    browserTools: async () => {
+      probes++;
+      return tabs;
+    },
+  };
+  const tools = async (optIn) =>
+    (await catalog(driver, false, 1000, false, optIn)).map((t) => t.name);
+  assert.deepEqual(await tools(false), ["desktop"]);
+  assert.equal(probes, 0);
+  assert.deepEqual((await tools(true)).sort(), [
+    "browser_click",
+    "desktop",
+    "get_browser_state",
+  ]);
+  assert.equal(probes, 1);
+  driver.browserTools = async () => {
+    throw Error("unavailable");
+  };
+  assert.deepEqual(await tools(true), ["desktop"]);
+  for (const scope of [undefined, target.browser]) {
+    await assert.rejects(
+      modelTool(
+        driver,
+        step("browser_cdp"),
+        AbortSignal.timeout(1000),
+        assert.fail,
+        null,
+        false,
+        null,
+        scope,
+      ),
+      /Apps & tools/,
+    );
+  }
+});

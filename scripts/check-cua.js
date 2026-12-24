@@ -112,6 +112,23 @@ async function test() {
         tools.get(name)?.inputSchema.properties[key],
         "Missing " + name + " parameter " + key,
       );
+  const browser = client.browserSession("catalog");
+  try {
+    const browserTools = await browser.start();
+    assert.equal(
+      browser.version,
+      require("./cua-browser-runtime.json").version,
+    );
+    for (const action of [
+      "browser_prepare",
+      ...Object.keys(require("../app/browser").fields),
+    ])
+      assert(browserTools.has(action), "Missing scoped command " + action);
+    assert(browserTools.get("get_browser_state").inputSchema.properties.tab_id);
+    console.log("Typed browser driver", browser.version, "verified");
+  } finally {
+    await browser.close();
+  }
   console.log("Checking permissions");
   await client.call("check_permissions");
   console.log("Checking cursor");

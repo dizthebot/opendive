@@ -3,10 +3,18 @@ const path = require("node:path");
 const crypto = require("node:crypto");
 const { execFileSync } = require("node:child_process");
 const { archiveName } = require("./cua-updates");
-const { version, hashes } = require("./cua-runtime.json");
+const desktop = require("./cua-runtime.json");
+const browser = require("./cua-browser-runtime.json");
+const { version } = desktop;
 if (version !== require("../package.json").dependencies["@trycua/cua-driver"])
   throw Error("Cua SDK and runtime versions must match");
 function stage(os, arch) {
+  unpack(os, arch, desktop);
+  unpack(os, arch, browser);
+}
+
+function unpack(os, arch, runtime) {
+  const { version, hashes } = runtime;
   const platform = os === "win32" ? "windows" : os;
   const target = platform + "-" + (arch === "x64" ? "x86_64" : arch);
   const file = archiveName(version, target);
@@ -40,7 +48,11 @@ function stage(os, arch) {
       { windowsHide: true },
     );
   if (!verified()) throw Error("Cua archive integrity check failed");
-  const folder = path.join(root, os + "-" + arch);
+  const folder = path.join(
+    root,
+    os + "-" + arch,
+    runtime === browser ? "browser" : "",
+  );
   fs.mkdirSync(folder, { recursive: true });
   const entries = execFileSync("tar", ["-tf", archive], {
     encoding: "utf8",
@@ -74,7 +86,7 @@ function stage(os, arch) {
   const dest = path.join(folder, path.basename(exe));
   if (!fs.statSync(dest).isFile()) throw Error("Driver missing");
   if (os !== "win32") fs.chmodSync(dest, 0o755);
-  if (os === "darwin") {
+  if (os === "darwin" && runtime === desktop) {
     // Build the in-process ScreenCaptureKit bridge alongside the pinned driver.
     execFileSync(
       "xcrun",

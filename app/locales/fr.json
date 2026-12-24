@@ -1,6 +1,6 @@
 {
   "Show reply captions": "Afficher les sous-titres des réponses",
-  "Assistant replies appear next to the bar. Screen sharing and recordings may include them.": "Les réponses de l’assistant apparaissent près de la barre. Le partage d’écran et les enregistrements peuvent les inclure.",
+  "When the bar is minimized, a short reply appears beside it. Screen sharing and recordings may include it.": "Quand la barre est réduite, un aperçu de la réponse apparaît à côté. Il peut être visible dans les partages d’écran et les enregistrements.",
   "Paused · Focus the intended window and try again.": "En pause · Sélectionnez la fenêtre visée puis réessayez.",
   "Screen capture and desktop control let OpenDive work with your apps. The microphone is optional. Tests stay on this computer.": "La capture d’écran et le contrôle du bureau permettent à OpenDive d’interagir avec vos applications. Le microphone est facultatif. Les tests restent sur cet ordinateur.",
   "Repair access": "Réparer l’accès",
@@ -38,7 +38,8 @@
   "Check your niri or Sway session.": "Vérifiez votre session niri ou Sway.",
   "Cannot read the Wayland session.": "Impossible de lire la session Wayland.",
   "Couldn’t match a control in the active window.": "Aucun contrôle correspondant dans la fenêtre active.",
-  "No visible change. Check the result before continuing.": "Aucun changement visible. Vérifiez le résultat avant de continuer.",
+  "The effect of the input could not be confirmed. Check the result before repeating it.": "Effet de l’action non confirmé. Vérifiez le résultat avant de la répéter.",
+  "Drag sent. Check its effect before repeating it.": "Glisser-déposer envoyé. Vérifiez le résultat avant de le répéter.",
   "No visible change near the click. Check the result before continuing.": "Aucun changement visible près du clic. Vérifiez le résultat avant de continuer.",
   "Display changed. Ask again.": "L’affichage a changé. Reformulez votre demande.",
   "Marked": "Marqué",

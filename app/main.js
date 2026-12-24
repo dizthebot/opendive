@@ -1474,7 +1474,7 @@ const { reminder, turnOutcome } = require("./turn-result");
 function finish(message, replyProvider, outcome) {
   const result = turnOutcome(journal.active, guard.resultPending, outcome);
   const { uncertain, accepted } = result;
-  let notice = uncertain;
+  let notice = uncertain && tr(uncertain);
   if (guard.awaitingScreen)
     notice = tr(
       guard.focusClick
@@ -1485,8 +1485,10 @@ function finish(message, replyProvider, outcome) {
     notice = tr(
       "No visible change near the click. Check the result before continuing.",
     );
-  else if (guard.unverified)
-    notice = tr("No visible change. Check the result before continuing.");
+  else if (guard.unverified && !uncertain)
+    notice = tr(
+      "The effect of the input could not be confirmed. Check the result before repeating it.",
+    );
   // Keep the model's explanation or question visible. Execution evidence
   // is a separate, trusted UI line outside the model's Markdown.
   notice = [notice, workspace.planNotice(journal.active)]
@@ -2144,17 +2146,18 @@ async function execute(steps, localOnly, resolveStep, batch) {
       showStep(entry);
     };
     const a = s.action;
-    // Only driver-reported partial sequences and non-idempotent launches
-    // need recovery history. Identical keys, text and pixels do not identify
-    // the same operation after the model receives a fresh screen.
+    // Preserve uncertain gestures across new views and Continue. A different
+    // destination is a different drag, even if it starts in the same place.
     const model =
       !localOnly && !resolveStep && journal.active?.provider !== "mcp";
     if (
       !localOnly &&
       !resolveStep &&
-      (!model || ["cua", "visit", "launch", "open"].includes(a))
+      (!model || ["cua", "visit", "launch", "open", "drag"].includes(a))
     )
-      recovery.assertFresh(s);
+      recovery.assertFresh(s, {
+        reobserved: model && !!guard.observation?.map,
+      });
     // Let Cua resolve an explicit target before deciding if motion matters.
     // Keep the original cursor reference for desktop delivery and workflows.
     const adaptive = mode === "adaptive" && !resolveStep && !localOnly;
@@ -2684,7 +2687,10 @@ function connect() {
             ? await media("frame")
             : await guard.capturePreview(() => media("frame"))
           : await guard.capture(
-              () => guard.takeFrame() || media("frame"),
+              () =>
+                guard.unverified
+                  ? media("frame", "next")
+                  : guard.takeFrame() || media("frame"),
               pointerMode(config.pointerMode) === "adaptive"
                 ? waitForUser
                 : undefined,
@@ -2796,8 +2802,8 @@ ipcMain.on(
     )
       return;
     showingSettings = settings && wide === true ? "workspace" : settings;
-    if (showingSettings) visuals?.clearCaption();
     foldedBar = folded === true;
+    if (showingSettings || !foldedBar) visuals?.clearCaption();
     position(height);
   },
 );
@@ -3566,6 +3572,7 @@ else
       screen,
       shared,
       allowCaption: () =>
+        foldedBar &&
         config.replyCaptions !== false &&
         !showingSettings &&
         !reviewing() &&

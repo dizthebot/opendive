@@ -76,13 +76,19 @@ function editGuidance(tools) {
     return "";
   return " For an explicit whole-field replacement on a control offering set_value, use set_value with args.value directly, without a focus click. Verify the resulting value. Never use it to insert or append text.";
 }
-function definitions(tools, live = false, bound = false, autoBrowser = false) {
+function definitions(
+  tools,
+  live = false,
+  bound = false,
+  autoBrowser = false,
+  tabTools = tools,
+) {
   if (bound === "browser") return require("./browser").definitions(tools, live);
   const result = [];
   // Only a scoped browser session can prepare a tab. Desktop control uses
   // the visible screen even if the driver advertises browser tools.
-  if (autoBrowser === true && !bound)
-    result.push(...require("./browser").definitions(tools, live, true));
+  if (autoBrowser === true && !bound && tabTools.has("browser_click"))
+    result.push(...require("./browser").definitions(tabTools, live, true));
   for (const [name, [description, keys]] of Object.entries(direct)) {
     if (bound && !require("./workspace").actions.includes(name)) continue;
     const schema = tools?.get(name)?.inputSchema;
@@ -216,8 +222,14 @@ function catalog(
   let latest;
   const connection = cua.connect();
   connection.catch(() => {}); // an actual tool call reports startup failures
-  const ready = (cua.discovery ?? connection)
-    .then((tools) => definitions(tools, live, bound, autoBrowser))
+  const tabs =
+    autoBrowser === true && !bound && cua.browserTools
+      ? cua.browserTools().catch(() => new Map())
+      : undefined;
+  const ready = Promise.all([cua.discovery ?? connection, tabs])
+    .then(([tools, tabTools]) =>
+      definitions(tools, live, bound, autoBrowser, tabTools),
+    )
     .catch(() => (bound ? [] : [tool]))
     .then((tools) => (latest = tools));
   if (bound) return ready;

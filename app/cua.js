@@ -457,9 +457,36 @@ class Cua {
   // Never upgrade the shared desktop runtime. A browser grant must not
   // survive a transport loss or be reused by Studio or an external agent.
   browserSession(mode) {
-    const child = new Cua(path.dirname(this.exe), this.themeFile, this.prefs);
+    // The 0.85 desktop runtime replaced tab controls with raw CDP. Keep
+    // scoped sessions on the final driver with typed, ref-based actions.
+    const child = new Cua(
+      path.join(path.dirname(this.exe), "browser"),
+      this.themeFile,
+      this.prefs,
+    );
     child.browserMode = mode;
     return child;
+  }
+  browserTools() {
+    // Discover schemas without a profile grant, cursor or browser session.
+    // Only the explicit connection flow in Access may request a grant.
+    if (!this.tabCatalog) {
+      const probe = this.browserSession("catalog");
+      this.tabCatalog = probe
+        .start()
+        .then((tools) => {
+          const { fields } = require("./browser");
+          return new Map(
+            [...tools].filter(([name]) => Object.hasOwn(fields, name)),
+          );
+        })
+        .catch((error) => {
+          this.tabCatalog = null;
+          throw error;
+        })
+        .finally(() => probe.close());
+    }
+    return this.tabCatalog;
   }
   async disconnectBrowser() {
     if (!this.browserMode) return;

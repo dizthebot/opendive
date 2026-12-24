@@ -29,7 +29,7 @@ function nextVersion(previous, requested, paths) {
   // changes from a failed run or a push superseded while CI was queued.
   if (
     !paths.some((file) =>
-      /^(app\/|assets\/|bin\/|packaging\/(?!store\/)|scripts\/(?:cua-package\.js|cua-runtime\.json)$|package(?:-lock)?\.json$|\.npmrc$|LICENSE$)/.test(
+      /^(app\/|assets\/|bin\/|packaging\/(?!store\/)|scripts\/(?:cua-package\.js|cua-(?:browser-)?runtime\.json)$|package(?:-lock)?\.json$|\.npmrc$|LICENSE$)/.test(
         file,
       ),
     )

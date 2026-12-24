@@ -160,11 +160,11 @@ app
     await shot("compact", 'status("");foldBar(true);input.blur()');
     await shot(
       "steer",
-      'foldBar(false);voice=false;editable=busy=true;renderActivity({guideSupport:true,windowSupport:true,entries:[{at:Date.now(),provider:"ChatGPT",status:"Running",steps:[{action:"get_browser_state",state:"Verified",duration:182,ms:0},{action:"browser_click",state:"Checking",ms:182}]}]});taskStrip();refresh();status("Checking the two delivered orders…");input.blur()',
+      'foldBar(false);voice=false;editable=busy=true;progress={index:2,action:"get_browser_state",state:"Checking"};renderActivity({guideSupport:true,windowSupport:true,entries:[{at:Date.now(),provider:"ChatGPT",status:"Running",steps:[{action:"get_browser_state",state:"Verified",duration:182,ms:0},{action:"browser_click",state:"Checking",ms:182}]}]});taskStrip();refresh();status("Checking the two delivered orders…");input.blur()',
     );
     await shot(
       "simulation",
-      'editable=busy=false;renderActivity({simulation:true,guideSupport:true,windowSupport:true,entries:[]});taskStrip();refresh();status("**Simulation · Nothing executed**\\n1. scroll down");input.blur()',
+      'progress=null;editable=busy=false;renderActivity({simulation:true,guideSupport:true,windowSupport:true,entries:[]});taskStrip();refresh();status("**Simulation · Nothing executed**\\n1. scroll down");input.blur()',
     );
     app.quit();
   })

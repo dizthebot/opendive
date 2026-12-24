@@ -36,20 +36,22 @@ const companion = (() => {
     );
     panel.classList.toggle("deck", !compact);
     $("layoutSwitch").hidden = false;
-    label("openHistory", tr("History"));
+    $("openHistory").title = tr("History");
+    $("openHistory").setAttribute("aria-label", tr("History"));
     label("copyReply", tr("Copy"));
     label("insertReply", tr("Insert"));
     $("insertReply").title = tr("Type this answer into the last focused field");
     label("newBrowser", tr("Open temporary browser"));
     $("filterWindow").placeholder = tr("Find a window");
     $("filterWindow").setAttribute("aria-label", $("filterWindow").placeholder);
-    label("deckShortcut", prefs.shortcut || "");
-    $("deckShortcut").title = tr("Show or hide OpenDive");
+    $("sun").title = [tr("Drag to move OpenDive"), prefs.shortcut]
+      .filter(Boolean)
+      .join(" · ");
     $("talkKey").title = prefs.talkEnabled
       ? "Ctrl + Shift + Space"
       : tr("Release to mute. Stop ends screen sharing.");
     const names = [tr("Dry run"), tr("Background"), tr("Drive"), tr("Guide")];
-    modes.forEach((b, i) => (b.textContent = names[i]));
+    modes.forEach((b, i) => (b.querySelector("span").textContent = names[i]));
     paint();
     sync();
   }
@@ -59,10 +61,15 @@ const companion = (() => {
     switcher.title = compact ? tr("Show companion") : tr("Compact toolbar");
     switcher.setAttribute("aria-label", switcher.title);
     if (!full()) {
+      closeModes();
+      closePicker();
       clearInterval(timer);
+      label("elapsed", "");
+
       timer = null;
       return;
     }
+    if (locked()) closeModes();
     if ((busy || voice) && !$("scopePicker").hidden) closePicker();
     const waiting = !$("approval").hidden;
     panel.dataset.phase = waiting
@@ -72,10 +79,7 @@ const companion = (() => {
         : voice && !muted
           ? "live"
           : "idle";
-    label(
-      "companionState",
-      waiting ? tr("Review") : $("state").textContent || tr("Ready"),
-    );
+    label("companionState", waiting ? "" : $("state").textContent);
     const current = mode();
     for (const button of modes) {
       const id = button.dataset.mode;
@@ -93,15 +97,35 @@ const companion = (() => {
     }
     const hints = {
       preview: tr("Shows the next actions without sending input."),
-      window: tr("Only this window") + " · " + state?.scope,
+      window: state?.scope
+        ? tr("Only this window") + " · " + state.scope
+        : tr("Find a window"),
       drive:
         prefs.autoBrowser && state?.temporarySupport
           ? tr("Mouse and keyboard · Browser auto-connect on · Esc to stop")
           : tr("Uses your mouse and keyboard. Esc stops the task."),
       guide: tr("Points out what to do. You control the mouse."),
     };
-    label("modeHint", hints[current]);
-    $("modeHint").title = hints[current];
+    for (const b of modes)
+      b.querySelector("small").textContent = hints[b.dataset.mode];
+    const selected = modes.find((b) => b.dataset.mode === current);
+    const name = selected.querySelector("span").textContent;
+    label("modeLabel", name);
+    $("modeIcon").setAttribute("href", "#" + current + "Icon");
+    $("modeToggle").title = voice
+      ? tr("Stop sharing to change mode")
+      : hints[current];
+    $("modeToggle").setAttribute(
+      "aria-label",
+      tr("Control mode") + " · " + name,
+    );
+    $("modeToggle").disabled = !state || locked();
+    const outcome = state?.entries?.[0]?.status;
+    const showOutcome =
+      (outcome === "Navigation only" || outcome === "Check result") &&
+      $("resultNotice").hidden;
+    $("outcome").hidden = !showOutcome;
+    label("outcome", showOutcome ? tr(outcome) : "");
     $("replyTools").hidden =
       busy ||
       !previousReply ||
@@ -116,17 +140,7 @@ const companion = (() => {
     $("openHistory").disabled = busy || voice || waiting;
     $("talkKey").disabled =
       !held && (waiting || changing || busy || (voice && !muted) || switching);
-    label("talkKey", held ? tr("Release to mute") : tr("Hold to talk"));
-    label(
-      "talkHint",
-      voice
-        ? workScope
-          ? tr("Window access")
-          : prefs.liveVideo
-            ? "GPT-Live 1.2 · " + tr("Screen on")
-            : $("sharingMode").textContent
-        : tr("Tap mic for hands-free"),
-    );
+    label("talkLabel", held ? tr("Release to mute") : tr("Hold to talk"));
     if (busy && !timer) {
       const now = Date.now();
       timer = setInterval(() => label("elapsed", time(Date.now() - now)), 200);
@@ -135,56 +149,11 @@ const companion = (() => {
       timer = null;
       label("elapsed", "");
     }
-    label("sessionTitle", busy ? tr("Now") : tr("Recent"));
-  }
-  function feed(entries) {
-    const list = $("stepFeed");
-    list.replaceChildren();
-    function line(action, status, detail, done = false) {
-      const li = document.createElement("li"),
-        title = document.createElement("span"),
-        tag = document.createElement("small"),
-        duration = document.createElement("time");
-      title.textContent = action;
-      title.title = action;
-      tag.textContent = status;
-      duration.textContent = detail;
-      li.classList.toggle("confirmed", done);
-      li.append(title, tag, duration);
-      list.append(li);
-    }
-    const active = entries.find((x) => x.status === "Running");
-    if (active) {
-      for (const s of active.steps.slice(-3))
-        line(
-          activityAction(s),
-          tr(s.state),
-          s.duration == null ? "" : time(s.duration),
-          s.state === "Verified",
-        );
-      if (!active.steps.length) line(tr("Planning"), active.provider, "");
-    } else
-      for (const task of entries.slice(0, 2)) {
-        const actions = task.steps.map(activityAction);
-        const text = actions.length
-          ? actions[0] +
-            (actions.length > 1 ? "  +" + (actions.length - 1) : "")
-          : task.provider;
-        line(
-          text,
-          tr(task.status),
-          task.elapsed == null ? "" : time(task.elapsed),
-          task.status === "Verified",
-        );
-      }
   }
   function render(snapshot) {
     generation++;
     state = snapshot;
-    if (started) {
-      feed(state.entries);
-      paint();
-    }
+    if (started) paint();
   }
   // Coalesce step and completion events. A slow read must never undo a mode selection.
   function sync() {
@@ -205,7 +174,44 @@ const companion = (() => {
       }
     });
   }
+  function closeModes() {
+    $("modes").hidden = true;
+    $("modeToggle").setAttribute("aria-expanded", "false");
+  }
+  $("modeToggle").onclick = () => {
+    if (locked()) return;
+    if (!$("modes").hidden) return closeModes();
+    closePicker();
+    $("modes").hidden = false;
+    $("modeToggle").setAttribute("aria-expanded", "true");
+    resizeBar();
+  };
+  document.addEventListener("pointerdown", (e) => {
+    if (!$("modes").contains(e.target) && !$("modeToggle").contains(e.target))
+      closeModes();
+  });
+  document.addEventListener(
+    "keydown",
+    (e) => {
+      if (
+        e.key !== "Escape" ||
+        e.isComposing ||
+        busy ||
+        voice ||
+        ($("modes").hidden && $("scopePicker").hidden)
+      )
+        return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      closeModes();
+      closePicker();
+      $("modeToggle").focus();
+      resizeBar();
+    },
+    true,
+  );
   function closePicker() {
+    if ($("scopePicker").hidden) return;
     $("scopePicker").hidden = true;
     choices = [];
     $("windowChoices").replaceChildren();
@@ -229,6 +235,7 @@ const companion = (() => {
   }
   async function choose(next, id) {
     if (locked()) return;
+    closeModes();
     switching = true;
     paint();
     try {
@@ -359,6 +366,7 @@ const companion = (() => {
     },
     reset() {
       held = null;
+      closeModes();
       closePicker();
       sync();
     },

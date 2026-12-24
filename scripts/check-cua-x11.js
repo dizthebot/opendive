@@ -78,17 +78,30 @@ async function exercise() {
     // One obstructed frame and one retry. A third read would be redundant.
     assert.equal(reads, 2);
     console.log("One guarded Cua click received on X11.");
-    await nativeStep(
-      cua,
-      { action: "drag", x: 300, y: 700, toX: 700, toY: 700 },
-      null,
-      bounds,
-      guard.signal,
-      check,
+    // Make the only visible effect a short stroke in the middle of the
+    // path. The endpoint patches used before dispatch stay unchanged.
+    await win.webContents.executeJavaScript(`{
+      document.body.addEventListener("mouseup", e => {
+        if (e.clientX - start <= 65) return;
+        const stroke = document.createElement("div");
+        stroke.style.cssText = "position:fixed;left:45%;top:70%;width:10%;height:4px;background:black";
+        document.body.append(stroke);
+      }, {once:true});
+    }`);
+    const drag = { action: "drag", x: 300, y: 700, toX: 700, toY: 700 };
+    await guard.observe(await capture());
+    const source = await guard.before(drag, check, {
+      checkAtDispatch: true,
+      model: true,
+    });
+    await nativeStep(cua, drag, null, bounds, guard.signal, () =>
+      guard.recheck(source, drag, { check }),
     );
-    await wait(300);
+    const feedback = await guard.after(drag, false, true);
     assert.equal(await win.webContents.executeJavaScript("window.drags"), 1);
-    console.log("Native desktop drag received on X11.");
+    assert.match(feedback, /screen changed/);
+    assert(guard.observedChange && !guard.confirmedChange);
+    console.log("One native drag with mid-path feedback received on X11.");
 
     // Exercise the model argument adapter, confirmation guard and real
     // packaged driver together. No account or real desktop is involved.
