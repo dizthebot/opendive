@@ -24,6 +24,7 @@ module.exports = async ({
       : ["cua-driver", "cua-cursor-theme"];
   if (electronPlatformName === "linux")
     required.push("wayland-helper/winrects@cua/extension.js");
+  required.push(...required.map((file) => "browser/" + file));
   required.push(
     "notices/sunset.cua-theme",
     "notices/LICENSE.md",

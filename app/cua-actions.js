@@ -17,6 +17,7 @@ const studioOnly = new Set([
   "browser_set_input_files",
   "browser_download",
   "browser_prepare",
+  "browser_cdp",
   "start_recording",
   "stop_recording",
   "start_session",
@@ -735,7 +736,10 @@ async function modelTool(
   browser,
 ) {
   const q = parseTool(step.text);
-  const tools = await cua.connect();
+  const tools =
+    browser?.access && cua.browserTools
+      ? await cua.browserTools()
+      : await cua.connect();
   const available = (n) =>
     tools.has(n) &&
     !retired.has(n) &&

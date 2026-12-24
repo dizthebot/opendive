@@ -75,3 +75,21 @@ test("driver help and the integration guide point to the bundled release", () =>
     for (const [, value] of pins) assert.equal(value, runtime.version, file);
   }
 });
+
+test("the typed browser driver covers every packaged desktop architecture", () => {
+  const browser = require("../scripts/cua-browser-runtime.json");
+  assert.deepEqual(
+    Object.keys(browser.hashes).sort(),
+    Object.keys(runtime.hashes).sort(),
+  );
+  const { version, hashes } = browser;
+  const assets = Object.entries(hashes).map(([target, hash]) => ({
+    name: archiveName(version, target),
+    state: "uploaded",
+    digest: "sha256:" + hash,
+  }));
+  assert.deepEqual(
+    manifest(version, { tag_name: "cua-driver-rs-v" + version, assets }),
+    browser,
+  );
+});
