@@ -79,8 +79,8 @@ for (const child of $("settings").children) barObserver.observe(child);
 // The live state already has a dedicated line. Avoid opening an answer
 // panel for a second copy of "Listening" on every quiet turn.
 let listeningMessage = false,
-  voicePhase = "";
-const voicePhases = new Set([
+  progressPhase = "";
+const progressPhases = new Set([
   "Transcribing locally…",
   "Looking…",
   "Thinking…",
@@ -107,7 +107,8 @@ function syncResponse() {
   $("response").hidden =
     !$("approval").hidden ||
     !$("answer").textContent ||
-    ((listeningMessage || !!voicePhase) && voice && !$("identity").hidden);
+    (((listeningMessage && voice) || (!!progressPhase && busy)) &&
+      !$("identity").hidden);
 }
 function foldBar(value) {
   if (value && (!$("settings").hidden || !$("approval").hidden)) return;
@@ -202,7 +203,7 @@ function refresh() {
       ? tr("Preparing voice…")
       : tr("Speaking")
     : busy
-      ? (voice && voicePhase) || wording?.working || tr("Working")
+      ? progressPhase || wording?.working || tr("Working")
       : voice
         ? muted
           ? tr("Mic off")
@@ -271,7 +272,8 @@ function status(text, whisperHelp = false, streaming = false) {
   const { scrollTop, scrollHeight, clientHeight } = answer;
   const atBottom = scrollHeight - clientHeight - scrollTop <= 1;
   listeningMessage = text === "Listening…" || text === tr("Listening…");
-  voicePhase = !streaming && voice && voicePhases.has(text) ? tr(text) : "";
+  progressPhase =
+    !streaming && (busy || voice) && progressPhases.has(text) ? tr(text) : "";
   text = String(text ?? "");
   const reply =
     wording && text === "Listening…"
@@ -287,7 +289,7 @@ function status(text, whisperHelp = false, streaming = false) {
     answer.focus({ preventScroll: true });
   answerReady = false;
   previousReply = reply;
-  // Show short microphone phases in the existing status line. Opening a
+  // Show short progress phases in the existing status line. Opening a
   // new panel for each phase also moves the native window near a screen edge.
   refresh();
   // Keep the reader's place only while the same reply is growing or finishing.
@@ -764,6 +766,7 @@ dive.on("ui", async (name, data) => {
     case "resultNotice":
       $("resultNotice").textContent = data;
       $("resultNotice").hidden = false;
+      companion.paint();
       resizeBar();
       break;
     case "talk":

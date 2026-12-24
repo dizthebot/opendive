@@ -164,7 +164,7 @@ function nextStep(task, nativeDesktop = false) {
     evidence +
     ". " +
     (caution
-      ? "Inspect uncertain effects before continuing. Never replay dispatched steps."
+      ? "Compare the fresh view with the original goal. Unconfirmed applies only to the specific input. Never replay dispatched steps. Use what is visible to choose the next safe action. Continue independent work even if one effect remains unclear. Ask only when the missing evidence prevents further safe progress."
       : last.state === "Verified"
         ? "Only the specified step checks passed. Continue any remaining work. Never infer overall success from a step check."
         : "Check the outcome before continuing. A sent action is not proof of success.")

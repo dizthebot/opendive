@@ -477,7 +477,7 @@ test("unrelated motion cannot confirm a click or unlock dependent input", async 
     /near the click.*Remaining actions were skipped/,
   );
   assert.deepEqual(samples, ["clock1", "clock2"]);
-  assert.equal(guard.takeFrame(), "clock2");
+  assert.equal(guard.takeFrame(), null);
   assert.equal(guard.unverifiedClick, true);
   await assert.rejects(
     guard.before({ action: "press", text: "enter" }, noop),

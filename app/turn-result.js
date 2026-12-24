@@ -22,6 +22,12 @@ function reminder(goal) {
 // An unrelated read or a wait cannot turn an inconclusive native check
 // into a successful one. No raw target data is retained in the journal.
 function uncertainResult(task) {
+  // Later edits may be independent. Their success cannot establish the
+  // effect of an earlier drag. Flag it without blocking the next decision.
+  if (
+    task?.steps?.some((s) => s.action === "drag" && s.state === "Unconfirmed")
+  )
+    return "Drag sent. Check its effect before repeating it.";
   if (task?.uncertainInput)
     return "A previously blocked input may have been sent. Inspect the result without repeating it.";
   if (task?.needsVerification)

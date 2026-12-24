@@ -1121,21 +1121,37 @@ app
     // Exercise the real renderer and the frameless native window together.
     // An invisible 544px window could still intercept desktop clicks.
     await check(
-      'panel.classList.contains("deck") && innerWidth===472 && innerHeight>200 && innerHeight<=720 && $("modes").clientWidth>0',
+      'panel.classList.contains("deck") && innerWidth===472 && innerHeight>=140 && innerHeight<=210 && $("modeToggle").clientWidth>0 && $("modes").hidden',
     );
     await check(
       'panel.scrollWidth<=panel.clientWidth && $("talkKey").getBoundingClientRect().bottom<=innerHeight',
     );
-    await run('document.querySelector("[data-mode=preview]").click()');
+    await run('$("modeToggle").click()');
     await check(
-      'simulating && document.querySelector("[data-mode=preview]").getAttribute("aria-pressed")==="true"',
+      '!$("modes").hidden && $("modeToggle").getAttribute("aria-expanded")==="true" && $("modes").getBoundingClientRect().bottom<=innerHeight && $("modes").clientWidth>0',
     );
-    await run('document.querySelector("[data-mode=drive]").click()');
+    await run(
+      'document.dispatchEvent(new KeyboardEvent("keydown",{key:"Escape"}))',
+    );
+    await check(
+      '$("modes").hidden && document.activeElement===$("modeToggle")',
+    );
+    await run(
+      '$("modeToggle").click();document.querySelector("[data-mode=preview]").click()',
+    );
+    await check(
+      'simulating && $("modes").hidden && $("modeToggle").getAttribute("aria-expanded")==="false" && document.querySelector("[data-mode=preview]").getAttribute("aria-pressed")==="true"',
+    );
+    await run(
+      '$("modeToggle").click();document.querySelector("[data-mode=drive]").click()',
+    );
     await check(
       '!simulating && document.querySelector("[data-mode=drive]").getAttribute("aria-pressed")==="true"',
     );
     if (await run('dive.invoke("activity").then(d=>d.windowSupport)')) {
-      await run('document.querySelector("[data-mode=window]").click()');
+      await run(
+        '$("modeToggle").click();document.querySelector("[data-mode=window]").click()',
+      );
       await check(
         '!$("scopePicker").hidden && $("windowChoices").children.length===1',
       );
@@ -1149,7 +1165,9 @@ app
       await check(
         'workScope==="Test Editor" && !$("scopePicker").offsetWidth && document.querySelector("[data-mode=window]").getAttribute("aria-pressed")==="true"',
       );
-      await run('document.querySelector("[data-mode=drive]").click()');
+      await run(
+        '$("modeToggle").click();document.querySelector("[data-mode=drive]").click()',
+      );
       await check("!workScope && !simulating && !guiding");
     }
     // Cover both layouts and the native bounds. A textarea-only assertion
@@ -1768,6 +1786,17 @@ app
     assert(!patchMatches(image(270), image(80), drag));
     assert(!patchMatches(image(270), image(540), drag));
     console.log("Both drag endpoints are checked independently");
+    // The target did not move, but the application repainted the middle.
+    const dragFeedback = new Guard({
+      access: { close() {} },
+      bounds: () => null,
+      patchMatches,
+      read: async () => image(320),
+      delay: async () => {},
+    });
+    await dragFeedback.observe(image(270));
+    assert.match(await dragFeedback.after(drag, false), /screen changed/);
+    assert(dragFeedback.observedChange && !dragFeedback.confirmedChange);
     const field = { x: 0.4, y: 0.4, width: 0.2, height: 0.2 };
     const typing = { action: "type", text: "hello" };
     assert(patchMatches(image(0), image(80), typing, field));

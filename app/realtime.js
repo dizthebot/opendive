@@ -260,7 +260,7 @@ class Live {
     const hint = this.observe && (await this.observe(frame));
     if (this.closed || g !== this.generation) return;
     const content =
-      frame && frame === this.lastFrame
+      frame && frame === this.lastFrame && !this.needsScreen?.()
         ? [
             {
               type: "input_text",

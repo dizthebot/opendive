@@ -366,7 +366,9 @@ class Recovery {
       ),
     );
   }
-  assertFresh(step) {
+  // With a new model observation a drag can start at the same place and
+  // intentionally travel elsewhere. Without it keep the source protected.
+  assertFresh(step, { reobserved = false } = {}) {
     if (
       (this.uncertain.length &&
         nativeInputs(step).some((input) =>
@@ -378,7 +380,10 @@ class Recovery {
           (s.action.includes("click") || s.action === "drag"
             ? step.x == null ||
               s.x == null ||
-              Math.hypot(step.x - s.x, step.y - s.y) < 5
+              (Math.hypot(step.x - s.x, step.y - s.y) < 5 &&
+                (!reobserved ||
+                  s.action !== "drag" ||
+                  Math.hypot(step.toX - s.toX, step.toY - s.toY) < 5))
             : s.text === step.text),
       )
     )

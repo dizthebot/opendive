@@ -1,6 +1,6 @@
 {
   "Show reply captions": "顯示回覆字幕",
-  "Assistant replies appear next to the bar. Screen sharing and recordings may include them.": "助理的回覆會顯示在命令列旁。分享或錄製螢幕時，回覆可能會出現在畫面中。",
+  "When the bar is minimized, a short reply appears beside it. Screen sharing and recordings may include it.": "將工具列縮到最小時，旁邊會顯示簡短的回覆預覽。螢幕共享和錄製可能會包含此內容。",
   "Paused · Focus the intended window and try again.": "已暫停 · 請選取目標視窗後重試。",
   "Screen capture and desktop control let OpenDive work with your apps. The microphone is optional. Tests stay on this computer.": "螢幕擷取和桌面控制讓 OpenDive 能操作應用程式。麥克風為選用權限，測試資料僅保留在本機。",
   "Repair access": "修復權限",
@@ -38,7 +38,8 @@
   "Check your niri or Sway session.": "請檢查 niri 或 Sway 工作階段。",
   "Cannot read the Wayland session.": "無法讀取 Wayland 工作階段。",
   "Couldn’t match a control in the active window.": "在目前的視窗中找不到相符的控制項。",
-  "No visible change. Check the result before continuing.": "畫面沒有明顯變化。請確認操作結果後再繼續。",
+  "The effect of the input could not be confirmed. Check the result before repeating it.": "未能確認操作效果。重複操作前請檢查結果。",
+  "Drag sent. Check its effect before repeating it.": "已傳送拖曳操作。重複操作前請檢查結果。",
   "No visible change near the click. Check the result before continuing.": "點擊位置附近沒有明顯變化。請先確認結果再繼續。",
   "Display changed. Ask again.": "顯示設定已變更。請重新下達指令。",
   "Marked": "已標記",

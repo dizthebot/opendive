@@ -14,7 +14,7 @@ function sameField(expected, field) {
 }
 
 const uncertain =
-  "No visible change. Inspect the next image. Do not repeat this input or assume it worked.";
+  "No visible change confirmed by the local check. Inspect the fresh image for effects elsewhere. Do not repeat this input or assume it worked. Continue other safe steps toward the original goal.";
 const uncertainClick =
   "No visible change near the click. Inspect the new image for effects elsewhere. Do not repeat the click or assume it worked.";
 const changed =
@@ -762,9 +762,21 @@ class Guard {
       (step.action.includes("click") || step.action === "drag") &&
       Number.isFinite(step.x) &&
       Number.isFinite(step.y);
-    const unchanged = (frame) =>
-      frame === observation.frame ||
-      (local && this.patchMatches(observation.frame, frame, step));
+    const unchanged = (frame) => {
+      if (frame === observation.frame) return true;
+      if (!local || !this.patchMatches(observation.frame, frame, step))
+        return false;
+      if (step.action !== "drag") return true;
+      // Endpoint checks protect the targets before dispatch. Afterwards the
+      // visible effect can be anywhere between them, including a thin line.
+      // Pixel differences are evidence for the model, never verification.
+      return this.patchMatches(observation.frame, frame, step, {
+        x: Math.min(step.x, step.toX) / 1000,
+        y: Math.min(step.y, step.toY) / 1000,
+        width: Math.abs(step.toX - step.x) / 1000,
+        height: Math.abs(step.toY - step.y) / 1000,
+      });
+    };
     // A blink or animation must not turn a failed toggle into success.
     // Read the same window and control locally, alongside the post-click frame.
     const control = target?.control;
@@ -820,7 +832,7 @@ class Guard {
     this.retry = same ? this.attempt : null;
     this.focusClick = null;
     this.cached =
-      binary || pinnedField
+      binary || pinnedField || this.unverified
         ? null
         : { frame, at: performance.now(), focus: this.active() };
     // Another complete call can arrive in this same model response.

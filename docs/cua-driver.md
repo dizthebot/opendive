@@ -1,6 +1,12 @@
 # Control your desktop with Cua Driver
 
-OpenDive includes [Cua Driver 0.82.1](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.82.1). The desktop packages include the driver, its notices and the OpenDive Sunset halo. You can use the command bar without opening any advanced tools.
+OpenDive includes [Cua Driver 0.85.0](https://github.com/trycua/cua/releases/tag/cua-driver-rs-v0.85.0). The desktop packages include the driver, its notices and the OpenDive Sunset halo. You can use the command bar without opening any advanced tools.
+
+The desktop uses 0.85.0. For temporary tabs and opt-in connections to existing browsers, OpenDive bundles a separate 0.84.1 executable. It provides the scoped tab and control commands removed in 0.85.0. The model has no direct access to raw Chrome DevTools Protocol commands. The permission for an existing profile stays with its dedicated browser session.
+
+The button below the prompt shows the current mode. Open it for **Dry run**, **Background**, **Drive** and **Guide**. The clock button opens **History**. The active step appears during a task.
+
+For a drag, OpenDive checks both targets before dispatch and compares the area between them afterwards. A visual change alone cannot establish that the task succeeded. When a gesture is inconclusive, OpenDive captures a fresh view for the model. The model can pursue independent steps while the uncertain drag remains protected against replay. Check the result before repeating it.
 
 ## Try it locally
 
@@ -11,7 +17,7 @@ OpenDive includes [Cua Driver 0.82.1](https://github.com/trycua/cua/releases/tag
 
 ## Websites and installed apps
 
-A connected model decides whether a name refers to a website or an installed app. When no exact installed application is found and no input was sent, OpenDive can return that observation to the model so it can reconsider. On Windows, Cua Driver 0.82.1 accepts a URL-only `launch_app` call through its `urls` field. On macOS and Linux the system HTTPS handler opens web links. Native launches and input stay with Cua Driver.
+A connected model decides whether a name refers to a website or an installed app. When no exact installed application is found and no input was sent, OpenDive can return that observation to the model so it can reconsider. On Windows, Cua Driver 0.85.0 accepts a URL-only `launch_app` call through its `urls` field. On macOS and Linux the system HTTPS handler opens web links. Native launches and input stay with Cua Driver.
 
 A browser may reuse its current window. OpenDive treats a website request as a screen change even if the window ID stays the same. Remaining actions based on the previous tab are skipped. The model receives a fresh image and should wait if loading is incomplete. An accepted launch alone does not establish that a website loaded.
 
@@ -69,7 +75,7 @@ The app discards queued steps and keeps its duplicate checks. The model may stil
 
 ## How does a desktop plan stay attached to the screen?
 
-For regular Windows model input, OpenDive takes the foreground window handle and process ID alongside the frame. It rechecks both and the primary monitor before typing or pressing a shortcut. [Cua's exact window target](https://github.com/trycua/cua/blob/cua-driver-rs-v0.82.1/libs/cua-driver/rust/Skills/cua-driver/WORKFLOW.md) receives foreground delivery. A refusal never falls back to global typing. If the intended window is on another display, bring it to the primary display or select it in window mode. A window that spans monitors is associated with its largest visible portion. This check alone does not establish which field inside the window is focused.
+For regular Windows model input, OpenDive takes the foreground window handle and process ID alongside the frame. It rechecks both and the primary monitor before typing or pressing a shortcut. [Cua's exact window target](https://github.com/trycua/cua/blob/cua-driver-rs-v0.85.0/libs/cua-driver/rust/Skills/cua-driver/WORKFLOW.md) receives foreground delivery. A refusal never falls back to global typing. If the intended window is on another display, bring it to the primary display or select it in window mode. A window that spans monitors is associated with its largest visible portion. This check alone does not establish which field inside the window is focused.
 
 The model can make many calls for one request. Each `desktop` call takes one step and returns a fresh view for the next decision. If a provider proposes multiple desktop inputs together, the model gets a correction before any of those inputs run. The new observation covers redundant trailing waits. For predictable sequences in one window, Cua's `run_steps` can still execute up to 64 steps and return its final observation. Local commands and saved workflows keep their separate behavior.
 
@@ -79,7 +85,7 @@ If input is withheld, the bar shows the action name separately from the assistan
 
 On Windows, OpenDive can use a [Cua element token](https://cua.ai/docs/cua-driver/reference/mcp-tools/click-and-type) for a single click at the center of an identified button. A local Cua window snapshot must match the reviewed process, window, role, name and physical bounds. The element must support invocation. The driver receives its token and tree revision with foreground delivery for standard model actions. OpenDive rechecks the approved target before dispatch.
 
-Other standard clicks, including right-clicks and double-clicks, use desktop coordinates. The [Windows driver checks foreground before and after sending input](https://github.com/trycua/cua/blob/cua-driver-rs-v0.82.1/libs/cua-driver/rust/crates/platform-windows/src/input/mouse.rs). A refusal before input means no click was sent. A warning after dispatch means the click may already have taken effect. Check the destination window before trying again, especially for payments and messages.
+Other standard clicks, including right-clicks and double-clicks, use desktop coordinates. The [Windows driver checks foreground before and after sending input](https://github.com/trycua/cua/blob/cua-driver-rs-v0.85.0/libs/cua-driver/rust/crates/platform-windows/src/input/mouse.rs). A refusal before input means no click was sent. A warning after dispatch means the click may already have taken effect. Check the destination window before trying again, especially for payments and messages.
 
 When a standard model click changes the foreground window, OpenDive drops queued actions and the previous screenshot. The model must inspect a new screen before acting again. A local command reports the transition. A saved workflow stops at the transition. OpenDive never retries a failed background click as a desktop click.
 
@@ -121,7 +127,7 @@ Under **Settings → Cursor**, use **Show agent cursor**, **Cursor theme** and *
 
 **Speak replies** plays the audio returned by Gemini Live, OpenRouter Live or the OpenAI Realtime API. It is on by default. Change it in **Settings → Voice & language**. The optional GPT-Live connection streams its own audio. A previous explicit off setting is preserved. Choose a voice in **Voice & language** for direct Gemini Live or OpenAI Realtime. OpenRouter Live chooses its own default voice. Built-in commands stay silent. Other connections read final answers with an installed voice. You can opt into an API reader under **Reply engine**. This sends reply text to the selected service. Use headphones to limit microphone echo. Stop interrupts playback. Provider audio charges may apply. See [Gemini Live](https://ai.google.dev/gemini-api/docs/live-guide) and [OpenAI Realtime conversations](https://developers.openai.com/api/docs/guides/realtime-conversations).
 
-**Show reply captions** in **Settings → General** is on by default. A short, click-through preview follows the command bar. It shows up to four lines of the assistant’s reply, with a small dot while text is arriving. Read the full answer in the bar. The caption disappears 6.5 seconds after the final answer or after 20 seconds without a streaming update. **Stop** clears it immediately. Captions stay out of the way of approval prompts and numbered controls. Turn them off before sharing a screen if the text is private. This setting is independent of **Speak replies**.
+**Show reply captions** in **Settings → General** is on by default. A short, click-through preview appears only while the bar is minimized. Expanding the bar clears it. It shows up to four lines of the assistant’s reply, with a small dot while text is arriving. Read the full answer in the bar. The caption disappears 6.5 seconds after the final answer or after 20 seconds without a streaming update. **Stop** clears it immediately. Captions stay out of the way of approval prompts and numbered controls. Turn them off before sharing a screen if the text is private. This setting is independent of **Speak replies**.
 
 ## Advanced tools
 
@@ -153,7 +159,7 @@ See [Cua's batch reference](https://cua.ai/docs/cua-driver/reference/mcp-tools/b
 - **macOS** uses Cua's embedded host. Allow Accessibility and Screen Recording for OpenDive under Privacy & Security, and Microphone for voice. Use the Permissions screen to check each access or repair a stale registration. Restart after changing permissions when macOS asks. The overlay needs a graphical session.
 - **Linux** uses the direct driver on X11. Wayland behavior depends on the compositor and available helpers. Check the [Linux setup guide](linux.md) before relying on screen capture or input.
 
-See the [Cua reference](https://cua.ai/docs/cua-driver/reference), [platform matrix](https://cua.ai/docs/cua-driver/concepts/platform-support), [embedding guide](https://github.com/trycua/cua/blob/cua-driver-rs-v0.82.1/libs/cua-driver/rust/Skills/cua-driver/EMBEDDING.md) and [cursor theme format](https://github.com/trycua/cua/blob/cua-driver-rs-v0.82.1/libs/cua-driver/docs/cursor-themes.md).
+See the [Cua reference](https://cua.ai/docs/cua-driver/reference), [platform matrix](https://cua.ai/docs/cua-driver/concepts/platform-support), [embedding guide](https://github.com/trycua/cua/blob/cua-driver-rs-v0.85.0/libs/cua-driver/rust/Skills/cua-driver/EMBEDDING.md) and [cursor theme format](https://github.com/trycua/cua/blob/cua-driver-rs-v0.85.0/libs/cua-driver/docs/cursor-themes.md).
 
 ## Run from source
 
@@ -198,7 +204,7 @@ The [native browser tools](https://cua.ai/docs/cua-driver/guides/browsers) use s
 
 Review the [debugging risks](../SECURITY.md#browser-access) before connecting. To stop automatic connections, disable the setting and save. To turn off remote debugging, open the browser's Inspect page and uncheck Remote debugging.
 
-## Using existing tool requests with Cua 0.82
+## Using existing tool requests with Cua 0.85
 
 Cua can stop a sequence when focus changes. Its `executed` count includes the interrupted step. When delivery is uncertain, OpenDive shows an unknown dispatch count in History, protects the attempted step against replay and asks for a fresh observation. Check which actions reached the app before continuing.
 

@@ -686,3 +686,72 @@ test("Realtime can visit a drawing app and drag on the new screen without a brow
   assert.deepEqual(errors, []);
   client.close();
 });
+
+test("Realtime sends a fresh full image after an inconclusive drag and accepts a different next step", async () => {
+  const { Guard } = require("../app/controls/guard");
+  const { Journal } = require("../app/tasks");
+  const { nextStep } = require("../app/workspace");
+  const { turnOutcome } = require("../app/turn-result");
+  const journal = new Journal();
+  const task = journal.start("api");
+  let reads = 0;
+  const guard = new Guard({
+    access: { close() {} },
+    bounds: () => null,
+    delay: async () => {},
+    patchMatches: (before, after) => before === after,
+    read: async () => (++reads <= 4 ? "same" : "updated"),
+  });
+  const { client, ws } = setup({
+    frame: () => guard.capture(() => guard.takeFrame() || guard.read(true)),
+    needsScreen: () => guard.resultPending,
+    observe: async (frame) => {
+      await guard.observe(frame);
+      return nextStep(task);
+    },
+    act: async ([step]) => {
+      const entry = journal.step(step);
+      const note = await guard.after(step, false, true);
+      entry.state = guard.unverified ? "Unconfirmed" : "Sent";
+      return note;
+    },
+  });
+  ws.open();
+  await client.ask("Work on two items");
+  const propose = (call_id, step) =>
+    client.receive({
+      type: "response.done",
+      response: {
+        metadata: { turn: "1" },
+        status: "completed",
+        output: [
+          {
+            type: "function_call",
+            name: "desktop",
+            call_id,
+            arguments: JSON.stringify({ steps: [step] }),
+          },
+        ],
+      },
+    });
+  await propose("drag", { action: "drag", x: 200, y: 300, toX: 800, toY: 300 });
+  assert.equal(reads, 4);
+  const views = () =>
+    ws.sent
+      .filter((x) => x.item?.type === "message")
+      .map((x) => x.item.content);
+  assert.deepEqual(views()[1][0], { type: "input_image", image_url: "same" });
+  assert.match(
+    views()[1][1].text,
+    /drag Unconfirmed.*Continue independent work/,
+  );
+  await propose("next", { action: "click", x: 600, y: 100 });
+  assert.equal(views()[2][0].image_url, "updated");
+  assert.deepEqual(
+    task.steps.map((s) => s.state),
+    ["Unconfirmed", "Sent"],
+  );
+  assert.equal(turnOutcome(task, guard.resultPending).status, "Check result");
+  client.close();
+  guard.reset();
+});

@@ -678,3 +678,18 @@ test("history distinguishes navigation alone from edits and retains incomplete o
   assert.equal(finish("wait", "Check result"), "Check result");
   assert.equal(finish("wait", "Stopped"), "Stopped");
 });
+
+test("an uncertain drag protects both endpoints while allowing another destination", () => {
+  const recovery = new Recovery();
+  const fresh = { reobserved: true };
+  const step = { action: "drag", x: 80, y: 70, toX: 400, toY: 700 };
+  recovery.protect([step]);
+  assert.throws(
+    () => recovery.assertFresh({ ...step, x: 81, toY: 701 }, fresh),
+    {
+      code: "ALREADY_SENT",
+    },
+  );
+  recovery.assertFresh({ ...step, toY: 800 }, fresh);
+  recovery.assertFresh({ ...step, y: 90 }, fresh);
+});

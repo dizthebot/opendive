@@ -491,3 +491,15 @@ test("Continue sends one ticket, leaves the draft alone and honors dismissal", a
     ],
   );
 });
+
+test("typed requests show the phase once and keep streamed replies visible", async () => {
+  const { elements, ui } = loadBar();
+  elements.get("identity").hidden = false;
+  await ui("busy", true);
+  await ui("status", "Thinking…");
+  assert.equal(elements.get("state").textContent, "Thinking…");
+  assert.equal(elements.get("response").hidden, true);
+  await ui("previewReply", "Thinking…");
+  assert.equal(elements.get("response").hidden, false);
+  await ui("busy", false);
+});

@@ -142,13 +142,70 @@
         </button>
       </form>
       <section id="controlDeck" class="companionOnly">
-        <div id="modes" role="group" aria-label="Control mode">
-          <button type="button" data-mode="preview">Dry run</button>
-          <button type="button" data-mode="window">Background</button>
-          <button type="button" data-mode="drive">Drive</button>
-          <button type="button" data-mode="guide">Guide</button>
+        <div id="deckTools">
+          <button
+            type="button"
+            id="modeToggle"
+            aria-expanded="false"
+            aria-controls="modes"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <use id="modeIcon" href="#driveIcon" />
+            </svg>
+            <span id="modeLabel"></span>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+          <button id="talkKey" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4" />
+            </svg>
+            <span id="talkLabel">Hold to talk</span>
+          </button>
+          <button
+            type="button"
+            id="openHistory"
+            aria-label="History"
+            title="History"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3 4v6h6M3.3 10a9 9 0 1 1 1.5 7M12 7v5l3 2" />
+            </svg>
+          </button>
         </div>
-        <div id="modeHint"></div>
+        <div id="modes" role="group" aria-label="Control mode" hidden>
+          <button type="button" data-mode="preview">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                id="previewIcon"
+                d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7Zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z"
+              />
+            </svg>
+            <span>Dry run</span><small></small>
+          </button>
+          <button type="button" data-mode="window">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path id="windowIcon" d="M8 5V3h13v13h-2M3 8h13v13H3ZM3 12h13" />
+            </svg>
+            <span>Background</span><small></small>
+          </button>
+          <button type="button" data-mode="drive">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path id="driveIcon" d="M4 3 20 11l-7 2-2 7Z" />
+            </svg>
+            <span>Drive</span><small></small>
+          </button>
+          <button type="button" data-mode="guide">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                id="guideIcon"
+                d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0Zm-5-4-3 5-5 3 3-5Z"
+              />
+            </svg>
+            <span>Guide</span><small></small>
+          </button>
+        </div>
         <div id="scopePicker" hidden>
           <div class="row">
             <input
@@ -167,6 +224,7 @@
       </section>
       <div id="taskStrip" hidden>
         <span id="taskMode"></span
+        ><span id="elapsed" class="companionOnly"></span
         ><button type="button" id="editTask">Change request</button>
       </div>
       <div id="approval" role="status" hidden>Waiting for approval</div>
@@ -183,23 +241,13 @@
         <div id="voiceNotice" role="status" hidden data-i18n-skip></div>
         <button id="dismiss" title="Dismiss">×</button>
         <div id="replyTools" class="companionOnly">
+          <span id="outcome" hidden></span>
           <button id="copyReply" type="button">Copy</button>
           <button id="insertReply" type="button">Insert</button>
         </div>
         <div id="whisperHelp" hidden>
           <button type="button" id="whisperGuide">Local setup guide ↗</button>
           <button type="button" id="whisperCheck">Refresh</button>
-        </div>
-      </section>
-      <section id="sessionPanel" class="companionOnly">
-        <div class="row">
-          <strong id="sessionTitle">Recent</strong><span id="elapsed"></span
-          ><button type="button" id="openHistory">History</button>
-        </div>
-        <ol id="stepFeed" data-i18n-skip></ol>
-        <div id="deckFooter">
-          <button type="button" id="talkKey">Hold to talk</button
-          ><span id="talkHint"></span><kbd id="deckShortcut"></kbd>
         </div>
       </section>
       <form id="settings" hidden>
@@ -654,8 +702,8 @@
               aria-describedby="captionHint"
           /></label>
           <p id="captionHint">
-            Assistant replies appear next to the bar. Screen sharing and
-            recordings may include them.
+            When the bar is minimized, a short reply appears beside it. Screen
+            sharing and recordings may include it.
           </p>
           <div id="windowsBar" hidden>
             <label class="row" for="barInTaskbar"

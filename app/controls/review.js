@@ -63,7 +63,7 @@ function fieldPatch(image, field) {
 function patchMatches(old, current, step, field) {
   if (!old || !current) return false;
   if (old === current) return !nativeImage.createFromDataURL(old).isEmpty();
-  if (step.action === "drag")
+  if (step.action === "drag" && !field)
     return (
       patchMatches(old, current, { action: "click", x: step.x, y: step.y }) &&
       patchMatches(old, current, { action: "click", x: step.toX, y: step.toY })
