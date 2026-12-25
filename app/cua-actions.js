@@ -95,7 +95,7 @@ function windowTool(step) {
       "describe",
       "list_windows",
       "list_apps",
-      "get_screen_size",
+      "get_desktop_state",
       "get_browser_state",
     ].includes(tool)
   )
@@ -137,9 +137,11 @@ function makeInput(step, position, size, platform = process.platform) {
                 : "cmd"
             : k,
       );
-    return keys.length > 1
-      ? ["hotkey", { ...args, keys }]
-      : ["press_key", { ...args, key: keys[0] }];
+    const key = keys.pop();
+    return [
+      "press_key",
+      { ...args, key, ...(keys.length && { modifiers: keys }) },
+    ];
   }
   if (
     !position ||
@@ -192,11 +194,14 @@ function makeInput(step, position, size, platform = process.platform) {
   // at something is moving its session overlay, never the user's mouse.
   if (a === "move")
     return [
-      "move_cursor",
-      platform === "win32" ? { ...args, scope: "window" } : args,
+      "click",
+      {
+        button: "none",
+        scope: platform === "win32" ? "window" : "desktop",
+        x: args.x,
+        y: args.y,
+      },
     ];
-  // Cua's double_click and right_click tools refuse scope:desktop. Its click
-  // tool covers both at a screen position.
   if (a === "click") return ["click", args];
   if (a === "double_click") return ["click", { ...args, count: 2 }];
   if (a === "right_click") return ["click", { ...args, button: "right" }];
@@ -286,7 +291,11 @@ async function nativeStep(
   const size =
     button || ["type", "press"].includes(step.action)
       ? null
-      : await cua.call("get_screen_size", {}, signal);
+      : await cua.call(
+          "get_desktop_state",
+          { metadata_only: "display" },
+          signal,
+        );
   if (
     size &&
     Math.abs(size.width * bounds.height - size.height * bounds.width) >
@@ -781,8 +790,13 @@ async function modelTool(
       ),
       { code: "INVALID_BATCH_TARGET" },
     );
-  if (q.tool === "move_cursor" && process.platform === "win32")
-    args.scope = "window";
+  if (q.tool === "get_desktop_state") {
+    // Without metadata_only Cua would take a screenshot outside OpenDive's
+    // capture and sharing controls. The model can only request dimensions.
+    if (Object.keys(args).length)
+      throw Error("Display dimensions take no arguments.");
+    args.metadata_only = "display";
+  }
   if (q.tool === "run_steps") batchOptions(args, tools, foreground);
   if (
     foreground &&

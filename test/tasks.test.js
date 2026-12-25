@@ -58,7 +58,7 @@ test("focus changes without mouse movement: discard old click and dispatch only 
     connect: sleep,
     cursor: sleep,
     call: async (name, args) => {
-      if (name === "get_screen_size") return { width: 1000, height: 1000 };
+      if (name === "get_desktop_state") return { width: 1000, height: 1000 };
       clicks.push(args);
     },
   };
@@ -642,7 +642,7 @@ test("verified observations cannot complete a plan with unsent input", () => {
     "verify_state",
     "get_window_state",
     "list_apps",
-    "get_screen_size",
+    "get_desktop_state",
   ]) {
     const journal = new Journal();
     const task = journal.start("custom");

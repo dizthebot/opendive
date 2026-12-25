@@ -303,3 +303,32 @@ test("an interrupted dispatch needs a result check without inventing a moved tar
   record(j, native("verify_state"), "Verified");
   assert.equal(outcome(resumed).accepted, true);
 });
+
+test("a plain key cannot complete a pending shortcut or vice versa", () => {
+  const j = new Journal();
+  const task = j.start("custom");
+  const shortcut = {
+    tool: "press_key",
+    args: { key: "enter", modifiers: ["ctrl", "shift"] },
+  };
+  j.defer([batch(shortcut)]);
+  record(j, press, "Sent");
+  assert.deepEqual(task.remaining, ["press"]);
+  record(j, { action: "press", text: "ctrl+shift+enter" }, "Sent");
+  assert.equal(task.remaining, undefined);
+  j.defer([press]);
+  record(j, native("press_key", shortcut.args), "Sent");
+  assert.deepEqual(task.remaining, ["press"]);
+});
+
+test("a buttonless move or an alternate click cannot retire a pending left click", () => {
+  const j = new Journal();
+  const task = j.start("custom");
+  j.defer([click]);
+  for (const args of [{ button: "none" }, { button: "right" }, { count: 2 }]) {
+    record(j, native("click", args), "Sent");
+    assert.deepEqual(task.remaining, ["click"]);
+  }
+  record(j, native("click", { button: "left" }), "Sent");
+  assert.equal(task.remaining, undefined);
+});

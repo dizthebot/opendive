@@ -336,10 +336,7 @@ class Cua {
     const style = JSON.stringify([showCursor, slow, cuaTheme]);
     if (style === this.style) return;
     try {
-      await this.request("set_agent_cursor_enabled", {
-        session: label,
-        enabled: showCursor,
-      });
+      const options = { session: label, enabled: showCursor };
       if (showCursor) {
         this.themeError = false;
         if (cuaTheme === "sunset") {
@@ -361,18 +358,33 @@ class Cua {
         }
         const theme =
           cuaTheme === "sunset" && !this.themeError ? sunset : "cua.default";
-        await this.request("set_agent_cursor_theme", {
-          session: label,
-          theme_id: theme,
-        });
-        await this.request("set_agent_cursor_motion", {
-          session: label,
+        options.theme = { theme_id: theme };
+        options.motion = {
           style: "signature_arc",
           idle_hide_ms: 4000,
           timing: "fixed",
           glide_duration_ms: slow ? 540 : 180,
           effects: { ripple: "on", glow: "on" },
+        };
+      }
+      if (this.browserMode) {
+        // The isolated tab driver still uses the three pre-0.86 tools.
+        await this.request("set_agent_cursor_enabled", {
+          session: label,
+          enabled: showCursor,
         });
+        if (showCursor) {
+          await this.request("set_agent_cursor_theme", {
+            session: label,
+            ...options.theme,
+          });
+          await this.request("set_agent_cursor_motion", {
+            session: label,
+            ...options.motion,
+          });
+        }
+      } else {
+        await this.request("set_agent_cursor", options);
       }
     } catch (e) {
       // A host without a graphical session can still inspect the catalog.

@@ -484,9 +484,15 @@ test("model ignores the Windows pointer as a target and yields a foreground call
           }
           async cursor() {}
           async call(name, args) {
-            if (name === "get_screen_size") return { width: 1280, height: 800 };
-            assert.equal(name, "move_cursor");
-            assert.deepEqual(args, { scope: "window", x: 640, y: 400 });
+            if (name === "get_desktop_state")
+              return { width: 1280, height: 800 };
+            assert.equal(name, "click");
+            assert.deepEqual(args, {
+              scope: "window",
+              x: 640,
+              y: 400,
+              button: "none",
+            });
           }
         },
       });

@@ -57,13 +57,12 @@ async function test() {
     "drag",
     "press_key",
     "type_text",
-    "get_screen_size",
+    "get_desktop_state",
     "get_window_state",
     "run_steps",
     "verify_state",
     "scroll",
-    "move_cursor",
-    "set_agent_cursor_theme",
+    "set_agent_cursor",
     "get_agent_cursor_state",
     "check_permissions",
     "start_session",
@@ -92,12 +91,19 @@ async function test() {
       "allow_launch",
     ],
     get_browser_state: ["pid", "window_id"],
-    set_agent_cursor_motion: ["style", "timing", "effects"],
+    set_agent_cursor: ["enabled", "theme", "motion", "session"],
+    press_key: ["key", "modifiers", "scope"],
+    click: ["count", "button", "scope", "x", "y"],
+    get_desktop_state: ["metadata_only"],
   };
   if (process.platform === "win32") {
     parameters.launch_app = ["urls"];
-    for (const name of ["type_text", "hotkey", "press_key"]) {
-      parameters[name] = ["target", "delivery_mode"];
+    for (const name of ["type_text", "press_key"]) {
+      parameters[name] = [
+        ...(parameters[name] || []),
+        "target",
+        "delivery_mode",
+      ];
       assert(
         tools
           .get(name)
@@ -112,9 +118,17 @@ async function test() {
         tools.get(name)?.inputSchema.properties[key],
         "Missing " + name + " parameter " + key,
       );
+  assert(
+    tools
+      .get("get_desktop_state")
+      .inputSchema.properties.metadata_only.enum.includes("display"),
+  );
+  assert(
+    tools.get("click").inputSchema.properties.button.enum.includes("none"),
+  );
   const browser = client.browserSession("catalog");
   try {
-    const browserTools = await browser.start();
+    const browserTools = await browser.connect();
     assert.equal(
       browser.version,
       require("./cua-browser-runtime.json").version,
@@ -147,6 +161,18 @@ async function test() {
     await wait(100);
   }
   assert.equal(cursor.theme?.id, "app.opendive.halo");
+  const display = await client.call(
+    "get_desktop_state",
+    { metadata_only: "display" },
+    undefined,
+    true,
+  );
+  assert(!display.isError);
+  assert(
+    display.structuredContent?.width > 0 &&
+      display.structuredContent?.height > 0,
+  );
+  assert(!display.content.some((block) => block.type === "image"));
   console.log("Native theme, permissions and command catalog passed.");
   const apps = await client.apps();
   console.log("Launchable apps", apps.length);
@@ -155,7 +181,7 @@ async function test() {
     "click",
     "type_text",
     "scroll",
-    "get_screen_size",
+    "get_desktop_state",
     "launch_app",
   ]) {
     const s = tools.get(key).inputSchema;

@@ -369,7 +369,7 @@ test("a stale approval or failed Cua dispatch never falls back to another click"
       connect: async () => new Map(),
       cursor: noop,
       call: async (name) => {
-        if (name === "get_screen_size") return bounds;
+        if (name === "get_desktop_state") return bounds;
         assert.equal(name, "click");
         sent++;
         throw Error("Cua unavailable");
@@ -611,7 +611,7 @@ test("Cua checks the approved image after dismissal and again at dispatch", asyn
       connect: noop,
       cursor: noop,
       call: async (name) => {
-        if (name === "get_screen_size") return bounds;
+        if (name === "get_desktop_state") return bounds;
         assert.equal(name, "click");
         clicks++;
       },

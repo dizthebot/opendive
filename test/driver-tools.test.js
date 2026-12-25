@@ -715,3 +715,57 @@ test("native clicks require a token and reject attempts to override delivery or 
     assert.doesNotMatch(result.feedback, /private/);
   }
 });
+
+test("desktop and batch schemas retain shortcut modifiers and click options without capture fields", () => {
+  const token = {
+    element_token: { type: "string" },
+    delivery_mode: { enum: ["foreground"] },
+  };
+  const schema = new Map([
+    entry("click", {
+      ...token,
+      button: { type: "string" },
+      count: { type: "integer" },
+    }),
+    entry("press_key", {
+      ...token,
+      key: { type: "string" },
+      modifiers: { type: "array", items: { type: "string" } },
+    }),
+    entry("run_steps", {
+      steps: {
+        items: {
+          properties: {
+            args: { type: "object" },
+            tool: { type: "string", enum: ["click", "press_key"] },
+          },
+        },
+      },
+    }),
+    entry("get_desktop_state", {
+      metadata_only: { type: "string" },
+      screenshot_out_file: { type: "string" },
+    }),
+  ]);
+  for (const live of [false, true]) {
+    const list = definitions(schema, live);
+    const props = (name) =>
+      list.find((t) => t.name === name).parameters.properties;
+    assert.deepEqual(props("get_desktop_state"), {});
+    const args = props("run_steps").steps.items.properties.args.properties;
+    for (const [name, field] of [
+      ["click", "count"],
+      ["click", "button"],
+      ["press_key", "modifiers"],
+    ]) {
+      assert(props(name)[field]);
+      assert.deepEqual(args[field], props(name)[field]);
+    }
+    const [step] = actions(list, "press_key", {
+      element_token: "s00000001:4",
+      key: "enter",
+      modifiers: ["ctrl"],
+    });
+    assert(windowTool(step));
+  }
+});

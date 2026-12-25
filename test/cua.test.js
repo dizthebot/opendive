@@ -68,13 +68,13 @@ test("desktop coordinates map to physical pixels and always stay inside the disp
         { x: 0.999999, y: 0.5 },
         size,
       );
-      // Cua's double_click and right_click tools refuse scope:desktop.
-      assert.equal(tool, a === "move" ? "move_cursor" : "click");
+      assert.equal(tool, "click");
       assert.deepEqual(args, {
         scope:
           a === "move" && process.platform === "win32" ? "window" : "desktop",
         x: size.width - 1,
         y: size.height / 2,
+        ...(a === "move" && { button: "none" }),
         ...(a === "double_click" && { count: 2 }),
         ...(a === "right_click" && { button: "right" }),
       });
@@ -94,7 +94,10 @@ test("Windows points using the Cua overlay only, with no physical pointer fallba
     connect: async () => new Map(),
     cursor: async () => {},
     call: async (n, args) => {
-      if (n === "get_screen_size") return { width: 1920, height: 1080 };
+      if (n === "get_desktop_state") {
+        assert.deepEqual(args, { metadata_only: "display" });
+        return { width: 1920, height: 1080 };
+      }
       calls.push([n, args]);
       throw Error("overlay unavailable");
     },
@@ -106,7 +109,7 @@ test("Windows points using the Cua overlay only, with no physical pointer fallba
       { width: 1920, height: 1080 },
       "win32",
     ),
-    ["move_cursor", { scope: "window", x: 480, y: 540 }],
+    ["click", { scope: "window", x: 480, y: 540, button: "none" }],
   );
   await assert.rejects(
     nativeStep(
@@ -123,17 +126,18 @@ test("Windows points using the Cua overlay only, with no physical pointer fallba
 });
 test("shortcut translation and Unicode are handed to Cua without shell expansion", () => {
   for (const platform of ["darwin", "linux", "win32"]) {
-    const [, args] = makeInput(
+    const [tool, args] = makeInput(
       { action: "press", text: "primary+shift+v" },
       null,
       null,
       platform,
     );
-    assert.deepEqual(args.keys, [
-      platform === "darwin" ? "cmd" : "ctrl",
-      "shift",
-      "v",
-    ]);
+    assert.equal(tool, "press_key");
+    assert.deepEqual(args, {
+      scope: "desktop",
+      modifiers: [platform === "darwin" ? "cmd" : "ctrl", "shift"],
+      key: "v",
+    });
   }
   assert.equal(
     makeInput({ action: "type", text: "été 你好 🌊" })[1].text,
@@ -311,13 +315,13 @@ test("Windows click errors distinguish preflight from dispatch without retrying 
     const c = new Cua(".");
     let calls = 0;
     c.tools = new Map(
-      ["click", "get_screen_size"].map((name) => [name, { inputSchema: {} }]),
+      ["click", "get_desktop_state"].map((name) => [name, { inputSchema: {} }]),
     );
     c.connect = c.cursor = async () => {};
     const bounds = { width: 3840, height: 1080 };
     c.client = {
       callTool: async ({ name }) => {
-        if (name === "get_screen_size") return { structuredContent: bounds };
+        if (name === "get_desktop_state") return { structuredContent: bounds };
         calls++;
         return { isError: true, content: [{ type: "text", text }] };
       },
@@ -388,7 +392,7 @@ test("Cua binds a verified center button to a local window snapshot and never fa
       cursor: async () => {},
       call: async (name, args) => {
         calls.push([name, args]);
-        if (name === "get_screen_size") return bounds;
+        if (name === "get_desktop_state") return bounds;
         if (name === "get_window_state") {
           assert.equal(args.include_screenshot, false);
           assert.equal(args.window_id, nativeWindow.window_id);
@@ -448,7 +452,7 @@ test("a mismatched desktop aspect ratio blocks pointer input", async () => {
     connect: async () => {},
     cursor: async () => {},
     call: async (name) => {
-      assert.equal(name, "get_screen_size");
+      assert.equal(name, "get_desktop_state");
       return { width: 1920, height: 1080 };
     },
   };
@@ -477,7 +481,7 @@ test("native drag works in either direction and validates both endpoints before 
       new Map([["drag", { inputSchema: { properties: props } }]]),
     cursor: async () => {},
     call: async (name, args) => {
-      if (name === "get_screen_size") return { width: 3840, height: 2160 };
+      if (name === "get_desktop_state") return { width: 3840, height: 2160 };
       calls.push([name, args]);
     },
   };
@@ -584,7 +588,7 @@ test("an interrupted sequence can end only its own direct driver session", async
 test("Windows keyboard delivery always uses the observed window and never retries globally", async () => {
   const target = { pid: 12, window_id: 34 };
   for (const [action, text, tool] of [
-    ["press", "primary+l", "hotkey"],
+    ["press", "primary+l", "press_key"],
     ["press", "enter", "press_key"],
     ["type", "hello", "type_text"],
   ]) {
@@ -609,6 +613,12 @@ test("Windows keyboard delivery always uses the observed window and never retrie
       async call(name, args) {
         calls.push(name);
         assert.equal(args.scope, undefined);
+        if (text === "primary+l") {
+          assert.deepEqual(args.modifiers, [
+            process.platform === "darwin" ? "cmd" : "ctrl",
+          ]);
+          assert.equal(args.key, "l");
+        }
         assert.deepEqual(args.target, { kind: "window", ...target });
         assert.equal(args.delivery_mode, "foreground");
         throw Error("refused");
@@ -630,4 +640,82 @@ test("Windows keyboard delivery always uses the observed window and never retrie
     );
     assert.deepEqual(calls, [tool]);
   }
+});
+
+test("desktop cursor uses one session update while scoped browser sessions keep their own API", async () => {
+  const { Cua } = require("../app/cua");
+  let showCursor = true;
+  const desktop = new Cua(".", "", () => ({
+    showCursor,
+    slow: true,
+    cuaTheme: "default",
+  }));
+  const browser = desktop.browserSession("existing");
+  const calls = [];
+  desktop.request = browser.request = async (name, args) =>
+    calls.push([name, args]);
+  await desktop.cursor();
+  await desktop.cursor();
+  assert.equal(calls.length, 1);
+  const [[name, options]] = calls;
+  assert.equal(name, "set_agent_cursor");
+  assert.equal(options.session, "OpenDive");
+  assert.equal(options.enabled, true);
+  assert.deepEqual(options.theme, { theme_id: "cua.default" });
+  assert.equal(options.motion.glide_duration_ms, 540);
+  assert.equal(options.motion.timing, "fixed");
+  await browser.cursor();
+  assert.deepEqual(
+    calls.slice(1).map(([name]) => name),
+    [
+      "set_agent_cursor_enabled",
+      "set_agent_cursor_theme",
+      "set_agent_cursor_motion",
+    ],
+  );
+  showCursor = false;
+  await desktop.cursor();
+  assert.deepEqual(calls.at(-1), [
+    "set_agent_cursor",
+    { session: "OpenDive", enabled: false },
+  ]);
+});
+
+test("model display reads are metadata-only, even though the same driver tool can capture pixels", async () => {
+  const tool = "get_desktop_state";
+  const tools = new Map([
+    [
+      tool,
+      {
+        inputSchema: {
+          properties: {
+            metadata_only: { enum: ["display", "pointer"] },
+            max_image_dimension: { type: "integer" },
+          },
+        },
+      },
+    ],
+  ]);
+  const driver = {
+    connect: async () => tools,
+    async call(name, args) {
+      assert.equal(name, tool);
+      assert.deepEqual(args, { metadata_only: "display" });
+      return { width: 1200, height: 800 };
+    },
+  };
+  const run = (args, review) =>
+    modelTool(
+      driver,
+      { action: "cua", text: JSON.stringify({ tool, arguments: args }) },
+      new AbortController().signal,
+      review,
+    );
+  assert.match(await run({}, async () => {}), /1200/);
+  for (const args of [
+    { metadata_only: "pointer" },
+    { max_image_dimension: 500 },
+    { screenshot_out_file: "image.png" },
+  ])
+    await assert.rejects(run(args, assert.fail), /display|files/i);
 });
