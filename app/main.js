@@ -1149,7 +1149,11 @@ setupHandler("permissions", async (event, action) => {
     try {
       const signal = AbortSignal.timeout(20000);
       await cua.call("check_permissions", {}, signal);
-      const size = await cua.call("get_screen_size", {}, signal);
+      const size = await cua.call(
+        "get_desktop_state",
+        { metadata_only: "display" },
+        signal,
+      );
       if (!(size.width > 0 && size.height > 0))
         throw Error("OpenDive couldn’t verify the active display.");
     } finally {

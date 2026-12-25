@@ -164,7 +164,9 @@ async function test() {
     path.resolve("packaging/cua/sunset.cua-theme"),
   );
   try {
-    const size = await cua.call("get_screen_size");
+    const size = await cua.call("get_desktop_state", {
+      metadata_only: "display",
+    });
     const display = screen.dipToScreenRect(null, bounds);
     assert.equal(size.width, display.width);
     assert.equal(size.height, display.height);

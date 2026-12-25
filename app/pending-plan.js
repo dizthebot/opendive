@@ -14,7 +14,7 @@ const observationTool = (name) =>
     "describe",
     "list_windows",
     "list_apps",
-    "get_screen_size",
+    "get_desktop_state",
     "get_browser_state",
     "get_window_state",
     "verify_state",
@@ -36,8 +36,23 @@ function operation(action, args) {
     case "type_text":
     case "browser_type":
       return { action: "type", text: args?.text };
-    case "press_key":
-      return { action: "press", text: args?.key };
+    case "click":
+      if (args?.button === "none") return { action: "move" };
+      if (args?.button === "right") return { action: "right_click" };
+      if (args?.count === 2) return { action: "double_click" };
+      return { action };
+    case "press_key": {
+      const keys = [
+        ...(Array.isArray(args?.modifiers) ? args.modifiers : []),
+        args?.key,
+      ];
+      return {
+        action: "press",
+        text: keys.every((k) => typeof k === "string")
+          ? keys.join("+")
+          : undefined,
+      };
+    }
     case "hotkey":
       return {
         action: "press",

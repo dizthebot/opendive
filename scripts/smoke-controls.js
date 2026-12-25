@@ -53,7 +53,7 @@ async function checkClick(step) {
     connect: check,
     cursor: check,
     call: async (name, args) => {
-      if (name === "get_screen_size") return bounds;
+      if (name === "get_desktop_state") return bounds;
       assert.equal(name, "click");
       assert.deepEqual(args, { scope: "desktop", x: 1920, y: 540 });
       clicks++;

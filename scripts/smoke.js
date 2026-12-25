@@ -121,7 +121,7 @@ Cua.prototype.call = async (name, args) => {
         },
       ],
     };
-  if (name === "get_screen_size")
+  if (name === "get_desktop_state")
     return require("electron").screen.getPrimaryDisplay().bounds;
   if (name === "click") return driver.click(args);
   if (name === "scroll")

@@ -15,7 +15,9 @@ const tokenFields = [
   "element_token",
   "ui_tree_revision",
   "key",
-  "keys",
+  "modifiers",
+  "button",
+  "count",
   "text",
   "value",
   "direction",
@@ -38,7 +40,10 @@ const direct = {
     "Invoke a menu path in an identified window.",
     "pid window_id path",
   ],
-  get_screen_size: ["Read the physical desktop dimensions.", ""],
+  get_desktop_state: [
+    "Read only the physical desktop dimensions. Takes no arguments.",
+    "",
+  ],
   list_windows: [
     "Find a window ID and PID for an application. Prefer a known ID.",
     "app pid on_screen_only",
@@ -125,16 +130,7 @@ function definitions(
       const args = {};
       for (const n of names) {
         const props = tools.get(n)?.inputSchema?.properties || {};
-        for (const k of [
-          "key",
-          "keys",
-          "text",
-          "value",
-          "element_token",
-          "ui_tree_revision",
-          "direction",
-          "amount",
-        ]) {
+        for (const k of tokenFields) {
           if (props[k]) {
             const { description: _, ...field } = props[k];
             args[k] = field;
