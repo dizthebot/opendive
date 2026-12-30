@@ -334,6 +334,26 @@ test("summary counts verified effects under two seconds with missing steps inclu
     total: 4,
   });
 });
+test("summary counts failed attempts by outcome", () => {
+  const { summarize } = require("../scripts/bench-results");
+  const row = (id, outcome) => ({
+    id,
+    outcome,
+    falseSuccess: false,
+    duplicates: 0,
+    changes: [],
+  });
+  const report = summarize([
+    row(1, "wrong-target"),
+    row(1, "wrong-target"),
+    row(2, "incomplete"),
+    row(3, "passed"),
+  ]);
+  assert.deepEqual(report.failureCounts, { "wrong-target": 2, incomplete: 1 });
+  assert.equal(report.failures.length, 3);
+  assert.deepEqual(summarize([]).failureCounts, {});
+  assert.deepEqual(summarize([row(1, "passed")]).failureCounts, {});
+});
 test("local vision fixtures never target an external host or accept a credential", () => {
   const { localEndpoint } = require("../scripts/bench-results");
   const url = "http://127.0.0.1:18654/v1";

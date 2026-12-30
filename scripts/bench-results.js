@@ -33,6 +33,10 @@ function distribution(values) {
 }
 function summarize(rows) {
   const changes = rows.flatMap((r) => r.changes);
+  const failures = rows.filter((r) => r.outcome !== "passed");
+  const failureCounts = {};
+  for (const { outcome } of failures)
+    failureCounts[outcome] = (failureCounts[outcome] ?? 0) + 1;
   return {
     os: process.platform,
     arch: process.arch,
@@ -43,9 +47,8 @@ function summarize(rows) {
     skipped: 0,
     passed: rows.filter((r) => r.outcome === "passed").length,
     total: rows.length,
-    failures: rows
-      .filter((r) => r.outcome !== "passed")
-      .map((r) => ({ id: r.id, outcome: r.outcome })),
+    failures: failures.map((r) => ({ id: r.id, outcome: r.outcome })),
+    failureCounts,
     falseSuccesses: rows.filter((r) => r.falseSuccess).length,
     duplicateEffects: rows.reduce((n, r) => n + r.duplicates, 0),
     firstInputMs: distribution(rows.map((r) => r.firstMs)),
