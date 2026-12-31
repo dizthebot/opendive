@@ -65,7 +65,7 @@ Select **Dry run** in the companion to see a first batch without acting. A simul
 
 Use **Change request** while a model is working from text or an available transcript. It cancels pending work. Submit the revised instruction with the previous goal and kinds of input already sent. This does not undo actions. For a live voice request with no transcript, use **Stop** and ask again.
 
-**Session activity** in History keeps up to 50 entries in memory, including step durations and any reported token counts or costs. Missing usage is unknown. Use **Clear** or quit to discard the list. This does not clear provider logs.
+**Session activity** in History keeps up to 50 entries in memory, including step durations and any reported token counts or costs. Missing usage is unknown. Each attempt has a separate ID. A valid **Continue** or accepted correction links attempts to the same task in memory. Starting again with identical words creates a new task. These IDs do not grant permission to send input. **Stop** cancels a pending continuation. **Clear** drops the links and keeps only an active attempt under a fresh task ID. Quitting discards the list. This does not clear provider logs.
 
 ## Open an app or a folder
 

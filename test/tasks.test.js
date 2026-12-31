@@ -693,3 +693,34 @@ test("an uncertain drag protects both endpoints while allowing another destinati
   recovery.assertFresh({ ...step, toY: 800 }, fresh);
   recovery.assertFresh({ ...step, y: 90 }, fresh);
 });
+
+test("links only the preceding attempt and drops links on Clear History", () => {
+  const journal = new Journal();
+  const first = journal.start("chatgpt");
+  const second = journal.start("chatgpt");
+  assert.ok(first.taskId && first.attemptId);
+  assert.notEqual(first.taskId, second.taskId);
+  journal.linkAttempt(first.attemptId);
+  assert.equal(second.taskId, first.taskId);
+  assert.notEqual(second.attemptId, first.attemptId);
+  second.awaitingReview = true;
+  const stale = journal.observation();
+  const fresh = journal.start("chatgpt");
+  journal.linkAttempt(first.attemptId);
+  assert.notEqual(fresh.taskId, first.taskId);
+  fresh.awaitingReview = true;
+  stale();
+  assert.equal(fresh.awaitingReview, true);
+  const beforeClear = fresh.taskId;
+  journal.clear();
+  assert.deepEqual(journal.entries, [fresh]);
+  journal.linkAttempt(second.attemptId);
+  assert.notEqual(fresh.taskId, beforeClear);
+  assert.notEqual(fresh.taskId, second.taskId);
+  journal.end("Revised");
+  journal.clear();
+  assert.equal(journal.entries.length, 0);
+  const replacement = journal.start("chatgpt");
+  journal.linkAttempt(fresh.attemptId);
+  assert.notEqual(replacement.taskId, fresh.taskId);
+});

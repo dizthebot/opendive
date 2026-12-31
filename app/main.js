@@ -448,12 +448,14 @@ function spokenRevision() {
   const reviseSpeech = voiceRevision(goal, journal.active.steps);
   if (!reviseSpeech) return;
   const prior = recovery;
+  const previousId = journal.active.attemptId;
   const focus = !targetWindow && guard.observedFocus;
   return (text) => {
     if (focus && focus !== driver.active?.()) return text;
     const changed = reviseSpeech(text);
     if (changed !== text) {
       ensureTask();
+      journal.linkAttempt(previousId);
       recovery = prior.preserve();
     }
     return changed;
@@ -654,7 +656,7 @@ ipcMain.handle("activity", async (event, op) => {
   const guideSupport = !compositor && !waylandOnly;
   if (op === "clear") {
     continuation.clear();
-    journal.entries = journal.entries.filter((task) => task === journal.active);
+    journal.clear();
     if (!busy && !journal.active && voice) stop();
     else if (!busy && !voice && live) {
       clearTimeout(idleTimer);
@@ -720,13 +722,17 @@ ipcMain.handle("activity", async (event, op) => {
   };
 });
 ipcMain.on("revise", (event, correction) => {
-  if (!fromBar(event) || !busy || !goal || !journal.active) return;
+  if (fromBar(event)) return changeRequest(event, correction);
+});
+function changeRequest(event, correction) {
+  if (!busy || !goal || !journal.active) return;
   if (correction !== undefined) {
     if (typeof correction !== "string" || !correction.trim()) return;
     if (isWorkflow(correction) || asksForGuidance(correction))
       return submit(event, correction);
   }
   const previous = {
+    attemptId: journal.active.attemptId,
     goal,
     steps: journal.active.steps,
     provider: provider(),
@@ -739,7 +745,7 @@ ipcMain.on("revise", (event, correction) => {
   editing = previous;
   if (correction) return submit(event, correction);
   ui("editing", true);
-});
+}
 const talk = require("./talk-shortcut")({
   shortcuts: globalShortcut,
   held: driver.talkHeld,
@@ -2752,7 +2758,7 @@ function connect(guideOnly = guide) {
     canReconnect: () =>
       voice && !busy && !reviewing() && !journal.active && !guard.resultPending,
     connectionStatus: (text) => status(tr(text)),
-    usage: (data) => journal.usage(data),
+    usage: (data) => live === session && journal.usage(data),
     reviewCompletion: () => {
       if (
         live !== session ||
@@ -2874,7 +2880,7 @@ function connect(guideOnly = guide) {
     },
     point: (text) =>
       bound || simulation ? false : guard.point(text, config.language),
-    goalKnown: allowRevision,
+    goalKnown: (text) => live === session && allowRevision(text),
     voiceRevision: () => {
       if (!voice || reviewing() || simulation || guideOnly) return;
       const revision = journal.active ? spokenRevision() : followUp;
@@ -3508,6 +3514,7 @@ async function submit(event, input, previous, inserting = false, reference) {
   if (typeof input !== "string" || !input.trim()) return;
   let revision;
   let foreground = previous?.foreground;
+  let previousId = previous?.attemptId;
   if (
     editing &&
     editing.provider === provider() &&
@@ -3516,6 +3523,7 @@ async function submit(event, input, previous, inserting = false, reference) {
     !isWorkflow(input)
   ) {
     revision = editing.recovery;
+    previousId = editing.attemptId;
     foreground = editing.foreground;
     input = revise(editing.goal, input, editing.steps);
   }
@@ -3612,6 +3620,7 @@ async function submit(event, input, previous, inserting = false, reference) {
     // The bar may briefly hold focus while Continue is pressed. Compare
     // after focus is restored, before sending context to a provider.
     if (foreground && foreground !== driver.active?.()) throw Error(focusBusy);
+    if (previousId) journal.linkAttempt(previousId);
     if (saved) {
       await delay(35);
       if (token !== epoch) return;
@@ -3676,7 +3685,7 @@ async function submit(event, input, previous, inserting = false, reference) {
     if (token === epoch) stop(e.message);
   }
 }
-module.exports = { submit };
+module.exports = { submit, changeRequest };
 function windowFor(file, options) {
   const win = new BrowserWindow({
     frame: false,

@@ -1,5 +1,6 @@
-// A task only survives a single request. Keep the audit trail in memory and
-// never retain arguments, window identifiers, prompts, screenshots or replies.
+// Keep a bounded, in-memory audit trail of individual attempts. Never
+// retain arguments, window identifiers, prompts, screenshots or replies.
+const { randomUUID } = require("node:crypto");
 const { isDeepStrictEqual } = require("node:util");
 const { PendingPlan, batchInputs, observationTool } = require("./pending-plan");
 const { InputPause } = require("./input-guard");
@@ -86,6 +87,8 @@ class Journal {
   start(provider, simulation = false, pending = new PendingPlan()) {
     this.end("Interrupted");
     this.active = {
+      taskId: randomUUID(),
+      attemptId: randomUUID(),
       provider,
       simulation,
       at: Date.now(),
@@ -99,6 +102,17 @@ class Journal {
     this.entries.unshift(this.active);
     this.entries.length = Math.min(50, this.entries.length);
     return this.active;
+  }
+  // Only link after the caller accepts a continuation or correction. No
+  // retained index: clearing history or starting unrelated work breaks the chain.
+  linkAttempt(previousId) {
+    const previous = this.entries[1];
+    if (this.active && previous && previous.attemptId === previousId)
+      this.active.taskId = previous.taskId;
+  }
+  clear() {
+    this.entries = this.active ? [this.active] : [];
+    if (this.active) this.active.taskId = randomUUID();
   }
   finishStep(entry) {
     const task = this.active;
