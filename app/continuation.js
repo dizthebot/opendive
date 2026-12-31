@@ -52,6 +52,7 @@ function checkpoint(task, goal, provider, scope, recovery, pending) {
     return;
   pending?.interrupt(task);
   return {
+    attemptId: task.attemptId,
     goal,
     provider,
     scope,

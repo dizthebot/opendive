@@ -49,7 +49,7 @@ function loadCommand(t, Client, driver = {}, cursor, fixture) {
     modelSettings: () => ({}),
   });
   stub("../app/codex", { Subscription: Client });
-  fixture?.(stub);
+  fixture?.(stub, ipcMain);
   const main = require.resolve("../app/main");
   t.after(() => delete require.cache[main]);
   assert.equal(typeof require("../app/main").submit, "function");
@@ -761,4 +761,93 @@ test("typed continuation does not send the old goal after a foreground change", 
   owner = "new";
   await command(null, saved.goal, saved);
   assert.deepEqual(prompts, ["Read the private draft"]);
+});
+
+test("two explicit continuations and an edit share a task, never an attempt or permission", async (t) => {
+  let model, journal, tickets, ipc;
+  const prompts = [];
+  const late = Promise.withResolvers();
+  class Client {
+    constructor(_, cb) {
+      this.interrupt = cb.cancel;
+      model = cb;
+    }
+    async ask(text) {
+      prompts.push(text);
+      model.goalKnown(text);
+      if (prompts.length === 3) return late.promise;
+      if (prompts.length === 4) return;
+      model.done("Waiting", false, "Check result");
+    }
+    fail(message) {
+      assert.fail(message);
+    }
+    close() {}
+  }
+  const command = loadCommand(t, Client, {}, undefined, (stub, events) => {
+    ipc = events;
+    const tasks = require("../app/tasks");
+    stub("../app/tasks", {
+      ...tasks,
+      Journal: class extends tasks.Journal {
+        constructor() {
+          super();
+          journal = this;
+        }
+      },
+    });
+    const real = require("../app/continuation");
+    stub("../app/continuation", {
+      ...real,
+      Continuation: class extends real.Continuation {
+        constructor(show) {
+          super(show);
+          tickets = this;
+        }
+      },
+    });
+  });
+  const goal = "Make the quarterly chart";
+  const resume = (id) => {
+    const saved = tickets.take(id, true, "chatgpt", null);
+    assert.ok(saved);
+    return command(null, saved.goal, saved);
+  };
+  try {
+    await command(null, goal);
+    await resume(1);
+    const third = resume(2);
+    await tick();
+    const old = model;
+    const { changeRequest } = require("../app/main");
+    await changeRequest(null, "Export it as PDF");
+    const attempts = journal.entries.slice();
+    const { taskId } = attempts[0];
+    assert.match(prompts[3], /Export it as PDF/);
+    assert.ok(taskId);
+    assert.equal(attempts.length, 4);
+    assert.ok(attempts.every((a) => a.taskId === taskId));
+    assert.equal(new Set(attempts.map((a) => a.attemptId)).size, 4);
+    assert.doesNotMatch(JSON.stringify(attempts), /quarterly|PDF/);
+    assert.ok(prompts.every((p) => !p.includes(taskId)));
+    assert.equal(journal.active, attempts[0]);
+    const snapshot = structuredClone(journal.entries);
+    old.usage({ total_tokens: 18 });
+    old.goalKnown("Unrelated old goal");
+    old.done("Late result");
+    late.reject(Error("stale"));
+    await third;
+    assert.deepEqual(journal.entries, snapshot);
+    model.done("Waiting", false, "Check result");
+    await command(null, goal);
+    const fresh = journal.entries[0];
+    assert.notEqual(fresh.taskId, taskId);
+    assert.equal(tickets.take(3, true, "chatgpt", null), undefined);
+    await resume(4);
+    assert.equal(journal.entries[0].taskId, fresh.taskId);
+    ipc.emit("stop", {});
+    assert.equal(tickets.take(5, true, "chatgpt", null), undefined);
+  } finally {
+    model?.error("Stopped");
+  }
 });
