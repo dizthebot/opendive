@@ -59,7 +59,7 @@ jobs:
         with:
           name: store-x64
           path: package
-      - uses: microsoft/microsoft-store-apppublisher@15abd1c50fcc164b19cb240fb04ef3c49bf715a2
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0
       - name: Submit the verified package for certification
         shell: pwsh
         env:
