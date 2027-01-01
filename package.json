@@ -176,7 +176,7 @@
     "prettier": "^3.10.3"
   },
   "dependencies": {
-    "@google/genai": "3.11.0",
+    "@google/genai": "3.12.0",
     "@modelcontextprotocol/sdk": "1.32.2",
     "@tesseract.js-data/eng": "1.0.0",
     "@trycua/cua-driver": "0.87.0",
